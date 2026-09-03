@@ -1,0 +1,19 @@
+# Maven / build
+/target/
+
+# Logs
+/logs/
+*.log
+
+# IDE
+/.idea/
+*.iml
+
+# OS
+.DS_Store
+
+# VS Code
+.vscode/
+
+# other
+.class

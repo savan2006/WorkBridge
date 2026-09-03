@@ -1,0 +1,121 @@
+#spring.application.name=WorkBridge
+
+
+
+spring:
+#  profiles:
+#    active: dev
+  application:
+    name: WorkBridge
+
+  mongodb:
+    uri: ${WORKBRIDGE_MONGO_URI}
+    database: WorkBridge
+    auto-index-creation: true
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${WORKBRIDGE_MAIL_USERNAME}
+    password: ${WORKBRIDGE_MAIL_PASSWORD}
+
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+  data:
+    redis:
+      url: ${REDIS_URL}
+      connect-timeout: 5s
+      timeout: 5s
+
+  session:
+    timeout: 30m
+
+    redis:
+      namespace: workbridge:session
+      repository-type: indexed
+
+
+server:
+  port: 8080
+
+
+app:
+  base-url: ${APP_BASE_URL:http://localhost:8080}
+
+
+geoapify:
+  api-key: ${GEOAPIFY_API_KEY}
+
+workbridge:
+
+  security:
+    secure-cookies: ${WORKBRIDGE_SECURE_COOKIES:false}
+
+  jwt:
+    secret: ${WORKBRIDGE_JWT_SECRET}
+    issuer: workbridge
+    # Short-lived on purpose: if an access token leaks, the window
+    # an attacker can use it in is small. The refresh token is what
+    # actually keeps someone logged in.
+    access-token-minutes: 15
+    # Long enough that a user isn't forced to log in again every
+    # week, short enough that a stolen refresh token doesn't work
+    # forever — especially since reuse gets detected and revoked
+    # (see RefreshTokenService).
+    refresh-token-days: 7
+
+  razorpay:
+    key-id: ${RAZORPAY_KEY_ID}
+    key-secret: ${RAZORPAY_KEY_SECRET}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET}
+    currency: INR
+
+  sms:
+    enabled: ${WORKBRIDGE_SMS_ENABLED:false}
+    account-sid: ${TWILIO_ACCOUNT_SID:}
+    auth-token: ${TWILIO_AUTH_TOKEN:}
+    from-number: ${TWILIO_FROM_NUMBER:}
+
+  admin-report:
+    # Comma-separated list, since a real business report usually
+    # goes to more than one person (ops + whoever else cares).
+    recipient-emails: ${WORKBRIDGE_ADMIN_REPORT_EMAILS:}
+    # Every 4 days at 6 AM by default. Adjust via env var without
+    # a redeploy if 3 days turns out to be the better cadence.
+    cron: ${WORKBRIDGE_ADMIN_REPORT_CRON:0 0 6 */4 * *}
+
+
+# ==========================================================
+# ACTUATOR
+# ==========================================================
+
+management:
+
+  endpoints:
+
+    web:
+      exposure:
+        include:
+          - health
+          - info
+          - metrics
+
+  endpoint:
+
+    health:
+      show-details: never
+
+  info:
+    env:
+      enabled: false
+
+    java:
+      enabled: true
+
+    os:
+      enabled: true

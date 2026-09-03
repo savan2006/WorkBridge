@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quotation Rejected | WorkBridge</title>
+    <link rel="stylesheet" href="/css/workbridge.css">
+</head>
+<body>
+
+    <div class="wb-card">
+
+        <div class="wb-brand">Work<span>Bridge</span></div>
+
+        <div class="wb-stamp wb-stamp--declined">
+            <div class="wb-stamp__glyph">&#10007;</div>
+            <div class="wb-stamp__label">Declined</div>
+        </div>
+
+        <h1 class="wb-heading">Quotation declined</h1>
+        <p class="wb-body-text" th:text="${message}">You rejected the quotation.</p>
+        <p class="wb-body-text">The worker has been informed. You can create another service request anytime.</p>
+
+        <hr class="wb-divider">
+
+        <a href="/" class="wb-btn wb-btn--primary">Back to home</a>
+
+        <div class="wb-footer">Thank you for using WorkBridge.</div>
+
+    </div>
+
+</body>
+</html>

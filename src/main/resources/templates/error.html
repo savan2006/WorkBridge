@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Request Failed | WorkBridge</title>
+    <link rel="stylesheet" href="/css/workbridge.css">
+</head>
+<body>
+
+    <div class="wb-card">
+
+        <div class="wb-brand">Work<span>Bridge</span></div>
+
+        <div class="wb-stamp wb-stamp--declined">
+            <div class="wb-stamp__glyph">!</div>
+            <div class="wb-stamp__label">Failed</div>
+        </div>
+
+        <h1 class="wb-heading">Request failed</h1>
+        <p class="wb-body-text" th:text="${message}">Something went wrong.</p>
+
+        <hr class="wb-divider">
+
+        <button class="wb-btn wb-btn--secondary" onclick="window.close()">Close window</button>
+
+        <div class="wb-footer">If you believe this is a mistake, contact WorkBridge support.</div>
+
+    </div>
+
+</body>
+</html>
