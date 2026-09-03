@@ -1,19 +1,82 @@
-# Maven / build
-/target/
+### Maven / Build ###
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
 
-# Logs
-/logs/
+### Compiled class files ###
+*.class
+
+### Logs ###
+logs/
 *.log
+*.log.*
 
-# IDE
-/.idea/
+### IntelliJ IDEA ###
+.idea/
+*.iws
 *.iml
+*.ipr
+out/
 
-# OS
-.DS_Store
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
 
-# VS Code
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
 .vscode/
 
-# other
-.class
+### OS files ###
+.DS_Store
+Thumbs.db
+desktop.ini
+
+### Environment / Secrets - NEVER commit these ###
+.env
+.env.*
+*.env
+application-local.yml
+application-local.properties
+application-secrets.yml
+application-secrets.properties
+**/secrets/**
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*credentials*.json
+*serviceAccount*.json
+
+### Spring Boot ###
+HELP.md
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### Uploaded / runtime data (adjust if you intentionally version sample data) ###
+/uploads/
+/tmp/
+*.tmp
+
+### Package files ###
+*.jar
+*.war
+*.ear
+!**/.mvn/wrapper/maven-wrapper.jar
+
+### Node (only relevant if a frontend/tooling folder is added later) ###
+node_modules/
+npm-debug.log*
