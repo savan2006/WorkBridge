@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.publicapi;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.publicapi.CityServiceAvailabilityResponse;
 import net.workBridge.WorkBridge.dto.analytics.publicapi.ServiceAnalyticsResponse;
 import net.workBridge.WorkBridge.dto.analytics.publicapi.TopWorkerResponse;
@@ -156,7 +158,9 @@ public class PublicWorkerAnalyticsService {
         );
 
         dto.setDistance(
-                Math.round(distance * 100.0) / 100.0
+                MathUtils.round2(
+                distance
+        )
         );
 
         return dto;
@@ -840,13 +844,9 @@ public class PublicWorkerAnalyticsService {
 
         response.setAverageWorkerRating(
 
-                Math.round(
-
-                        (totalRating / totalWorkers)
-
-                                * 100.0
-
-                ) / 100.0
+                MathUtils.round2(
+                (totalRating / totalWorkers)
+        )
 
         );
 

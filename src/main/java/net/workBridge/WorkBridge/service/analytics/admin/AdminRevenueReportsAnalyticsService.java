@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.admin;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.admin.AdminRevenueReportsResponse;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
 import net.workBridge.WorkBridge.entity.user.User;
@@ -230,9 +232,9 @@ public class AdminRevenueReportsAnalyticsService {
             Double value
     ) {
 
-        return Math.round(
-                value * 100.0
-        ) / 100.0;
+        return MathUtils.round2(
+                value
+        );
 
     }
 

@@ -40,7 +40,7 @@ public class Worker {
     // LOGIN INFORMATION
     // ====================================================
 
-    @Indexed(unique = true)
+    @Indexed(name = "worker_userName_unique_sparse", unique = true, sparse = true)
     private String userName;
 
 

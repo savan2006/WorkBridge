@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.admin;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.admin.AdminRatingGrowthResponse;
 import net.workBridge.WorkBridge.entity.rating.Rating;
 import net.workBridge.WorkBridge.repository.rating.RatingRepository;
@@ -141,9 +143,9 @@ public class AdminRatingGrowthAnalyticsService {
             Double value
     ) {
 
-        return Math.round(
-                value * 100.0
-        ) / 100.0;
+        return MathUtils.round2(
+                value
+        );
 
     }
 

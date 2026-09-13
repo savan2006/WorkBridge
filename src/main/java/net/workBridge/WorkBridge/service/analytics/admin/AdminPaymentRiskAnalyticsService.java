@@ -3,22 +3,24 @@ package net.workBridge.WorkBridge.service.analytics.admin;
 import net.workBridge.WorkBridge.dto.analytics.admin.AdminPaymentRiskResponse;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
 import net.workBridge.WorkBridge.repository.request.ServiceRequestRepository;
+import net.workBridge.WorkBridge.repository.payment.PaymentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import net.workBridge.WorkBridge.entity.payment.Payment;
-import net.workBridge.WorkBridge.entity.worker.Worker;
+import net.workBridge.WorkBridge.entity.payment.enums.PaymentStatus;
 
 @Service
 public class AdminPaymentRiskAnalyticsService {
 
     @Autowired
     private ServiceRequestRepository serviceRequestRepository;
+
+
+    @Autowired
+    private PaymentRepository paymentRepository;
 
 
     // ----------------------------------------------------
@@ -35,7 +37,38 @@ public class AdminPaymentRiskAnalyticsService {
                 serviceRequestRepository.findAll();
 
 
-        long failedPayments = 0;
+        /*
+         * ServiceRequest.paymentStatus only ever holds "ORDER_CREATED"
+         * or "SUCCESS" (see RazorpayOrderCreationService /
+         * RazorpayPaymentService / RazorpayWebhookPaymentProcessor) —
+         * a failed payment never touches that field, it only ever
+         * updates the separate Payment document's own status to
+         * PaymentStatus.FAILED. Counting on ServiceRequest.paymentStatus
+         * for "FAILED" meant this dashboard always reported zero failed
+         * payments, no matter how many actually happened. The Payment
+         * collection is the real source of truth for payment outcomes.
+         */
+        List<net.workBridge.WorkBridge.entity.payment.Payment> failedPaymentRecords =
+                paymentRepository.findByStatus(
+                        PaymentStatus.FAILED.name()
+                );
+
+        long failedPayments =
+                failedPaymentRecords.size();
+
+        Set<org.bson.types.ObjectId> failedPaymentRequestIds =
+                new HashSet<>();
+
+        for (net.workBridge.WorkBridge.entity.payment.Payment failedPayment : failedPaymentRecords) {
+
+            if (failedPayment.getServiceRequestId() != null) {
+
+                failedPaymentRequestIds.add(
+                        failedPayment.getServiceRequestId()
+                );
+            }
+        }
+
 
         long suspiciousPayments = 0;
 
@@ -61,22 +94,6 @@ public class AdminPaymentRiskAnalyticsService {
         // ------------------------------------------------
 
         for (ServiceRequest request : requests) {
-
-            String paymentStatus =
-                    request.getPaymentStatus();
-
-
-            // --------------------------------------------
-            // Failed Payments
-            // --------------------------------------------
-
-            if (paymentStatus != null &&
-                    paymentStatus.equalsIgnoreCase("FAILED")) {
-
-                failedPayments++;
-
-            }
-
 
             // --------------------------------------------
             // Duplicate Payment ID
@@ -143,7 +160,7 @@ public class AdminPaymentRiskAnalyticsService {
 
         for (ServiceRequest request : requests) {
 
-            if (isSuspiciousPayment(request)) {
+            if (isSuspiciousPayment(request, failedPaymentRequestIds)) {
 
                 suspiciousPayments++;
 
@@ -179,30 +196,21 @@ public class AdminPaymentRiskAnalyticsService {
     // ----------------------------------------------------
 
     private boolean isSuspiciousPayment(
-            ServiceRequest request
+            ServiceRequest request,
+            Set<org.bson.types.ObjectId> failedPaymentRequestIds
     ) {
-
-        String paymentStatus =
-                request.getPaymentStatus();
-
-
-        // --------------------------------------------
-        // No Payment Information
-        // --------------------------------------------
-
-        if (paymentStatus == null ||
-                paymentStatus.trim().isEmpty()) {
-
-            return false;
-
-        }
-
 
         // --------------------------------------------
         // Failed Payment With Existing Payment ID
+        //
+        // A failed attempt is only worth flagging as
+        // suspicious once it's paired with a real payment
+        // record (paymentId) — a request that simply never
+        // got as far as creating an order isn't a risk
+        // signal on its own.
         // --------------------------------------------
 
-        if (paymentStatus.equalsIgnoreCase("FAILED") &&
+        if (failedPaymentRequestIds.contains(request.getId()) &&
                 request.getPaymentId() != null &&
                 !request.getPaymentId()
                         .trim()

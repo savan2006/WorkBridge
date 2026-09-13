@@ -13,6 +13,7 @@ import net.workBridge.WorkBridge.security.TokenHashService;
 import lombok.extern.slf4j.Slf4j;
 import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -31,6 +32,25 @@ import net.workBridge.WorkBridge.service.request.ServiceRequestService;
 public class WorkerServiceRequest {
 
     private static final long TOKEN_VALID_HOURS = 24;
+
+    /*
+     * Configurable via workbridge.pricing.* (WORKBRIDGE_MIN_SERVICE_PRICE /
+     * WORKBRIDGE_MAX_SERVICE_PRICE / WORKBRIDGE_PLATFORM_CHARGE_PERCENT)
+     * — these were documented in .env.example but silently had no
+     * effect: this class hardcoded its own values (10% charge, no
+     * real minimum, max of 1,000,000 — the documented max was
+     * 100,000, a full 10x different from what was actually
+     * enforced). Defaults here match the previous hardcoded
+     * behavior exactly, so leaving these unset changes nothing.
+     */
+    @Value("${workbridge.pricing.min-service-price:0}")
+    private double minServicePrice;
+
+    @Value("${workbridge.pricing.max-service-price:1000000}")
+    private double maxServicePrice;
+
+    @Value("${workbridge.pricing.platform-charge-percent:10}")
+    private double platformChargePercent;
 
 
     @Autowired
@@ -351,7 +371,8 @@ public class WorkerServiceRequest {
             return "error";
         }
 
-        if (price == null || !Double.isFinite(price) || price <= 0.0 || price > 1_000_000.00) {
+        if (price == null || !Double.isFinite(price) || price <= 0.0
+                || price < minServicePrice || price > maxServicePrice) {
             model.addAttribute("message", "Please enter a valid quotation price.");
             return "error";
         }
@@ -417,9 +438,9 @@ public class WorkerServiceRequest {
         // QUOTATION CALCULATION
         // =================================================
 
-        double normalizedPrice = Math.round(price * 100.0) / 100.0;
-        double platformCharge = Math.round(normalizedPrice * 0.10 * 100.0) / 100.0;
-        double finalPrice = Math.round((normalizedPrice + platformCharge) * 100.0) / 100.0;
+        double normalizedPrice = net.workBridge.WorkBridge.util.MathUtils.round2(price);
+        double platformCharge = net.workBridge.WorkBridge.util.MathUtils.round2(normalizedPrice * (platformChargePercent / 100.0));
+        double finalPrice = net.workBridge.WorkBridge.util.MathUtils.round2(normalizedPrice + platformCharge);
 
         request.setWorkerName(worker.getUserName());
         request.setWorkerPrice(normalizedPrice);

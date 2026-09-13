@@ -387,13 +387,17 @@ public class CompletionService {
         );
 
 
-        model.addAttribute(
-                "request",
-                updatedRequest
-        );
-
-
-        return "payment";
+        /*
+         * Redirect (not a direct view render) into
+         * PaymentController#checkout, which creates the actual
+         * Razorpay order before showing the payment page. This is a
+         * POST-redirect-GET: refreshing this confirmation page never
+         * re-triggers completion logic, and landing back on
+         * /payment/checkout is safe to repeat (it reuses the existing
+         * order rather than creating a new one each time).
+         */
+        return "redirect:/payment/checkout?requestId="
+                + updatedRequest.getId().toHexString();
     }
 
 

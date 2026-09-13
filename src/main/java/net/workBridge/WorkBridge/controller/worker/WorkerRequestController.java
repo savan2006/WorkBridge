@@ -3,6 +3,7 @@ package net.workBridge.WorkBridge.controller.worker;
 import lombok.extern.slf4j.Slf4j;
 import net.workBridge.WorkBridge.service.worker.WorkerServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,16 @@ public class WorkerRequestController {
 
     @Autowired
     private WorkerServiceRequest workerServiceRequest;
+
+    // Same properties WorkerServiceRequest reads — see the comment
+    // there for why these exist. This is a duplicate, defensive
+    // check at the controller boundary before the real business
+    // logic runs; both need to agree on the same bounds.
+    @Value("${workbridge.pricing.min-service-price:0}")
+    private double minServicePrice;
+
+    @Value("${workbridge.pricing.max-service-price:1000000}")
+    private double maxServicePrice;
 
 
     // ====================================================
@@ -77,7 +88,7 @@ public class WorkerRequestController {
         }
 
         if (price == null || !Double.isFinite(price)
-                || price <= 0.0 || price > 1_000_000.00) {
+                || price <= 0.0 || price < minServicePrice || price > maxServicePrice) {
 
             log.warn("Rejected /request/sendQuotation: invalid price={}", price);
 
@@ -85,7 +96,8 @@ public class WorkerRequestController {
             return "error";
         }
 
-        double normalizedPrice = Math.round(price * 100.0) / 100.0;
+        double normalizedPrice =
+                net.workBridge.WorkBridge.util.MathUtils.round2(price);
 
         if (!Double.isFinite(normalizedPrice) || normalizedPrice <= 0.0) {
 

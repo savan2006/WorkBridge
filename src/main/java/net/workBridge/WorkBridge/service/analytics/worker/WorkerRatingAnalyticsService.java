@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.worker;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.worker.WorkerRatingAnalyticsResponse;
 import net.workBridge.WorkBridge.entity.rating.Rating;
 import net.workBridge.WorkBridge.entity.worker.Worker;
@@ -88,11 +90,9 @@ public class WorkerRatingAnalyticsService {
 
         response.setAverageRating(
 
-                Math.round(
-
-                        (total / ratings.size()) * 100.0
-
-                ) / 100.0
+                MathUtils.round2(
+                (total / ratings.size())
+        )
 
         );
 
@@ -120,9 +120,9 @@ public class WorkerRatingAnalyticsService {
 
         response.setRatingTrend(
 
-                Math.round(
-                        trend * 100.0
-                ) / 100.0
+                MathUtils.round2(
+                trend
+        )
 
         );
 

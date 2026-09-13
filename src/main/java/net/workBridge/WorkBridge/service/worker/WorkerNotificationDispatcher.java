@@ -259,4 +259,42 @@ public class WorkerNotificationDispatcher {
             );
         }
     }
+
+
+    /*
+     * Sent when RequestExpirationService auto-escalates a request to
+     * DISPUTE because the customer never confirmed or rejected
+     * completion within the response window. Kept to a short SMS,
+     * same as notifyPaymentSuccess/notifyWorkRejected — there's
+     * nothing actionable for the worker to do here besides wait, so
+     * this is a status update rather than a call to action.
+     */
+    @Async("notificationExecutor")
+    public void notifyDisputeOpened(
+            Worker worker,
+            ServiceRequest request
+    ) {
+
+        try {
+
+            if (worker != null && worker.getPhoneNumber() != null) {
+
+                smsService.sendSms(
+                        worker.getPhoneNumber(),
+                        "WorkBridge: the customer hasn't confirmed "
+                                + "your completed job in time, so "
+                                + "it's been flagged for our team to "
+                                + "review. We'll update you soon."
+                );
+            }
+
+        } catch (Exception exception) {
+
+            log.error(
+                    "Failed to notify worker of dispute escalation, requestId={}",
+                    request.getId(),
+                    exception
+            );
+        }
+    }
 }

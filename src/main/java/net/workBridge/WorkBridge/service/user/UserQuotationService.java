@@ -7,6 +7,7 @@ import net.workBridge.WorkBridge.service.worker.WorkerNotificationDispatcher;
 import net.workBridge.WorkBridge.repository.request.ServiceRequestRepository;
 import net.workBridge.WorkBridge.repository.request.UserActiveRequestLockRepository;
 import net.workBridge.WorkBridge.repository.worker.WorkerRepository;
+import net.workBridge.WorkBridge.service.request.ServiceRequestService;
 import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
@@ -36,6 +37,11 @@ public class UserQuotationService {
     @Autowired
     private WorkerRepository
             workerRepository;
+
+
+    @Autowired
+    private ServiceRequestService
+            serviceRequestService;
 
 
     @Autowired
@@ -548,6 +554,18 @@ public class UserQuotationService {
         // availability toggle, instead of querying it a second time.
         workerNotificationDispatcher.notifyQuotationRejected(
                 worker,
+                request
+        );
+
+
+        /*
+         * Previously a rejected quotation was a dead end — the
+         * customer had to start over with a brand new request to
+         * try a different worker. This re-opens the same request and
+         * re-runs matching against nearby workers, so rejecting one
+         * worker's price tries the next nearest worker instead.
+         */
+        serviceRequestService.reopenAndRematch(
                 request
         );
 

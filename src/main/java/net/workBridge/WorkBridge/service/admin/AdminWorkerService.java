@@ -8,6 +8,7 @@ import net.workBridge.WorkBridge.entity.worker.Worker;
 import net.workBridge.WorkBridge.entity.request.enums.ServiceRequestStatus;
 import net.workBridge.WorkBridge.repository.request.ServiceRequestRepository;
 import net.workBridge.WorkBridge.repository.worker.WorkerRepository;
+import net.workBridge.WorkBridge.security.AccountSecurityService;
 import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,9 @@ public class AdminWorkerService {
 
     @Autowired
     private AuditLogService auditLogService;
+
+    @Autowired
+    private AccountSecurityService accountSecurityService;
 
     @Autowired
     private ServiceRequestRepository
@@ -170,6 +174,14 @@ public class AdminWorkerService {
 
         workerRepository.save(
                 worker
+        );
+
+
+        // Same full account-lockout path as a worker's own
+        // self-deactivation — sessions, refresh tokens, and access
+        // tokens, not just refresh tokens.
+        accountSecurityService.invalidateAccount(
+                worker.getUserName()
         );
 
 

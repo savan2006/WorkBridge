@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.admin;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.admin.AdminDashboardResponse;
 import net.workBridge.WorkBridge.entity.rating.Rating;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
@@ -150,7 +152,9 @@ public class AdminDashboardAnalyticsService {
 
         }
 
-        return Math.round(revenue * 100.0) / 100.0;
+        return MathUtils.round2(
+                revenue
+        );
 
     }
 
@@ -181,7 +185,9 @@ public class AdminDashboardAnalyticsService {
 
         }
 
-        return Math.round(revenue * 100.0) / 100.0;
+        return MathUtils.round2(
+                revenue
+        );
 
     }
 
@@ -216,7 +222,9 @@ public class AdminDashboardAnalyticsService {
             return 0.0;
         }
 
-        return Math.round((total / count) * 100.0) / 100.0;
+        return MathUtils.round2(
+                (total / count)
+        );
 
     }
 

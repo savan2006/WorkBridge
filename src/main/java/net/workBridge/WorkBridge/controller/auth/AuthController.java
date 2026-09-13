@@ -179,11 +179,30 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(
             @Valid
-            @RequestBody
+            @RequestBody(required = false)
             LoginRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
+
+        if (request == null ||
+                request.getUserName() == null ||
+                request.getPassword() == null ||
+                request.getUserName().isBlank() ||
+                request.getPassword().isBlank()) {
+
+            return ResponseEntity
+                    .status(HttpStatus.BAD_REQUEST)
+                    .body(
+                            new AuthResponse(
+                                    false,
+                                    400,
+                                    "Username and password are required",
+                                    null,
+                                    null
+                            )
+                    );
+        }
 
         String userName =
                 request.getUserName()

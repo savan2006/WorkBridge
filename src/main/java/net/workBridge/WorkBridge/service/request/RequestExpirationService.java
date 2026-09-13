@@ -1,5 +1,6 @@
 package net.workBridge.WorkBridge.service.request;
 
+import lombok.extern.slf4j.Slf4j;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
 import net.workBridge.WorkBridge.entity.worker.Worker;
 import net.workBridge.WorkBridge.entity.worker.WorkerNotification;
@@ -23,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
+@Slf4j
 public class RequestExpirationService {
 
     private static final long REQUEST_EXPIRY_MINUTES = 30;
@@ -30,6 +32,20 @@ public class RequestExpirationService {
     private static final long QUOTATION_EXPIRY_HOURS = 24;
 
     private static final long NOTIFICATION_EXPIRY_HOURS = 24;
+
+    /*
+     * How long a customer has to click "confirm" or "reject" after a
+     * worker marks a job WORKER_COMPLETED before it's escalated to
+     * DISPUTE. There is deliberately no automatic "charge them
+     * anyway" here — the platform never takes a card/mandate at
+     * quotation-acceptance time, so there's no payment method on
+     * file to actually charge without the customer's own action.
+     * Escalating to DISPUTE (see AdminRequestService for the
+     * resolution actions) at least gets a human involved instead of
+     * the request sitting unconfirmed forever with the worker never
+     * getting paid and never finding out why.
+     */
+    private static final long COMPLETION_CONFIRMATION_TIMEOUT_HOURS = 72;
 
 
     @Autowired
@@ -53,8 +69,23 @@ public class RequestExpirationService {
 
 
     @Autowired
+    private net.workBridge.WorkBridge.repository.user.UserRepository
+            userRepository;
+
+
+    @Autowired
     private CompletionService
             completionService;
+
+
+    @Autowired
+    private net.workBridge.WorkBridge.service.worker.WorkerNotificationDispatcher
+            workerNotificationDispatcher;
+
+
+    @Autowired
+    private net.workBridge.WorkBridge.service.user.UserNotificationDispatcher
+            userNotificationDispatcher;
 
 
     @Autowired
@@ -74,6 +105,8 @@ public class RequestExpirationService {
         expireQuotations();
 
         expireWorkerNotifications();
+
+        expireUnconfirmedCompletions();
     }
 
 
@@ -305,6 +338,171 @@ public class RequestExpirationService {
 
             expireNotificationsForRequest(
                     cancelledRequest
+            );
+        }
+    }
+
+
+    // ====================================================
+    // EXPIRE UNCONFIRMED COMPLETIONS -> DISPUTE
+    // ====================================================
+
+    private void expireUnconfirmedCompletions() {
+
+        LocalDateTime now =
+                LocalDateTime.now();
+
+
+        LocalDateTime expiryTime =
+                now.minusHours(
+                        COMPLETION_CONFIRMATION_TIMEOUT_HOURS
+                );
+
+
+        List<ServiceRequest> requests =
+                serviceRequestRepository
+                        .findByStatusAndUpdatedAtBefore(
+                                ServiceRequestStatus.WORKER_COMPLETED,
+                                expiryTime
+                        );
+
+
+        for (ServiceRequest request :
+                requests) {
+
+            if (request == null ||
+                    request.getId() == null) {
+
+                continue;
+            }
+
+
+            /*
+             * Atomic transition:
+             *
+             * WORKER_COMPLETED
+             *         +
+             * updatedAt < expiryTime
+             *         ↓
+             * DISPUTE
+             *
+             * Matches request AND userName so a completion the
+             * customer confirmed/rejected in the same instant this
+             * job runs can't be double-processed.
+             */
+            Query query =
+                    new Query(
+                            new Criteria()
+                                    .andOperator(
+
+                                            Criteria.where("_id")
+                                                    .is(
+                                                            request.getId()
+                                                    ),
+
+                                            Criteria.where("status")
+                                                    .is(
+                                                            ServiceRequestStatus
+                                                                    .WORKER_COMPLETED
+                                                    ),
+
+                                            Criteria.where("updatedAt")
+                                                    .lt(
+                                                            expiryTime
+                                                    )
+                                    )
+                    );
+
+
+            Update update =
+                    new Update()
+                            .set(
+                                    "status",
+                                    ServiceRequestStatus
+                                            .DISPUTE
+                            )
+                            .set(
+                                    "updatedAt",
+                                    now
+                            );
+
+
+            ServiceRequest disputedRequest =
+                    mongoTemplate.findAndModify(
+                            query,
+                            update,
+                            FindAndModifyOptions
+                                    .options()
+                                    .returnNew(true),
+                            ServiceRequest.class
+                    );
+
+
+            if (disputedRequest == null) {
+
+                continue;
+            }
+
+
+            // The confirm/reject links no longer make sense once
+            // this has moved past the customer's response window.
+            completionService.invalidateTokens(
+                    disputedRequest.getId()
+            );
+
+
+            // Free the worker to take on new jobs — the dispute is a
+            // billing/admin matter, not a hold on their calendar.
+            releaseWorker(
+                    disputedRequest,
+                    now
+            );
+
+
+            releaseUserLock(
+                    disputedRequest
+            );
+
+
+            if (disputedRequest.getAcceptedWorkerId() != null) {
+
+                Worker worker =
+                        workerRepository
+                                .findById(
+                                        disputedRequest
+                                                .getAcceptedWorkerId()
+                                )
+                                .orElse(null);
+
+                workerNotificationDispatcher.notifyDisputeOpened(
+                        worker,
+                        disputedRequest
+                );
+            }
+
+
+            if (disputedRequest.getUserName() != null) {
+
+                net.workBridge.WorkBridge.entity.user.User user =
+                        userRepository.findByUserName(
+                                disputedRequest.getUserName()
+                        );
+
+                userNotificationDispatcher.notifyDisputeOpened(
+                        user,
+                        disputedRequest
+                );
+            }
+
+
+            // Genuinely actionable, same reasoning as the "matched
+            // NO available workers" warning above — a request an
+            // admin hasn't seen yet just sits there otherwise.
+            log.warn(
+                    "Service request {} auto-escalated to DISPUTE: "
+                            + "no completion confirmation within {} hours",
+                    disputedRequest.getId(),
+                    COMPLETION_CONFIRMATION_TIMEOUT_HOURS
             );
         }
     }

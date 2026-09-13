@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.admin;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.admin.AdminRevenueAnalyticsResponse;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -116,9 +118,9 @@ public class AdminRevenueAnalyticsService {
             Double value
     ) {
 
-        return Math.round(
-                value * 100.0
-        ) / 100.0;
+        return MathUtils.round2(
+                value
+        );
 
     }
 

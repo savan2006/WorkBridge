@@ -492,9 +492,9 @@ public class RatingService {
 
 
         averageRating =
-                Math.round(
-                        averageRating * 100.0
-                ) / 100.0;
+                net.workBridge.WorkBridge.util.MathUtils.round2(
+                        averageRating
+                );
 
 
         worker.setTotalReviews(

@@ -1,0 +1,63 @@
+#version: '3.9'
+#
+#services:
+#  mongodb:
+#    image: mongo:7
+#    container_name: workbridge-mongo
+#    restart: unless-stopped
+#    ports:
+#      - "27017:27017"
+#    environment:
+#      MONGO_INITDB_DATABASE: WorkBridge
+#    volumes:
+#      - workbridge_mongo_data:/data/db
+#
+#  redis:
+#    image: redis:7-alpine
+#    container_name: workbridge-redis
+#    restart: unless-stopped
+#    ports:
+#      - "6379:6379"
+#    command: ["redis-server", "--appendonly", "yes"]
+#    volumes:
+#      - workbridge_redis_data:/data
+#
+#volumes:
+#  workbridge_mongo_data:
+#  workbridge_redis_data:
+
+
+# =============================================================
+# ACTIVE CONFIG
+#
+# The block above was left commented out entirely, so
+# `docker compose up -d` created nothing — no Mongo, no Redis —
+# even though application-dev.properties tells you to run it to
+# get local Mongo + Redis. Restoring it as the active config below.
+# =============================================================
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: workbridge-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: WorkBridge
+    volumes:
+      - workbridge_mongo_data:/data/db
+
+  redis:
+    image: redis:7-alpine
+    container_name: workbridge-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - workbridge_redis_data:/data
+
+volumes:
+  workbridge_mongo_data:
+  workbridge_redis_data:

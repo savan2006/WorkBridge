@@ -1,42 +1,24 @@
 package net.workBridge.WorkBridge.service.payment;
 
 import lombok.extern.slf4j.Slf4j;
-import net.workBridge.WorkBridge.entity.payment.Payment;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
+import net.workBridge.WorkBridge.entity.user.User;
 import net.workBridge.WorkBridge.entity.worker.Worker;
 import net.workBridge.WorkBridge.entity.request.enums.ServiceRequestStatus;
-import net.workBridge.WorkBridge.entity.payment.enums.PaymentStatus;
 import net.workBridge.WorkBridge.service.worker.WorkerNotificationDispatcher;
 import net.workBridge.WorkBridge.service.user.UserNotificationDispatcher;
-import net.workBridge.WorkBridge.service.admin.AuditLogService;
 import net.workBridge.WorkBridge.repository.user.UserRepository;
-import net.workBridge.WorkBridge.entity.user.User;
-import net.workBridge.WorkBridge.repository.payment.PaymentRepository;
 import net.workBridge.WorkBridge.repository.request.ServiceRequestRepository;
-import net.workBridge.WorkBridge.repository.request.UserActiveRequestLockRepository;
 import net.workBridge.WorkBridge.repository.worker.WorkerRepository;
 import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.data.mongodb.core.FindAndModifyOptions;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 
-import java.time.LocalDateTime;
-import java.util.UUID;
-
 @Service
 @Slf4j
 public class PaymentService {
-
-    @Autowired
-    private PaymentRepository paymentRepository;
-
 
     @Autowired
     private ServiceRequestRepository serviceRequestRepository;
@@ -47,466 +29,257 @@ public class PaymentService {
 
 
     @Autowired
-    private UserActiveRequestLockRepository
-            userActiveRequestLockRepository;
+    private UserRepository userRepository;
 
 
     @Autowired
     private WorkerNotificationDispatcher workerNotificationDispatcher;
 
+
     @Autowired
     private UserNotificationDispatcher userNotificationDispatcher;
 
-    @Autowired
-    private AuditLogService auditLogService;
 
     @Autowired
-    private UserRepository userRepository;
+    private RazorpayOrderCreationService orderCreationService;
 
 
     @Autowired
-    private MongoTemplate mongoTemplate;
+    private RazorpayPaymentService razorpayPaymentService;
 
 
     // ====================================================
-    // PAYMENT
+    // SHOW CHECKOUT (creates/reuses the Razorpay order)
     // ====================================================
 
-    @Transactional
-    public String pay(
+    public String showCheckout(
             String requestId,
             String userName,
             Model model
     ) {
 
-        // ------------------------------------------------
-        // Validate request ID
-        // ------------------------------------------------
-
-        if (requestId == null ||
-                requestId.isBlank()) {
-
-            model.addAttribute(
-                    "message",
-                    "Request ID is required."
-            );
-
+        if (requestId == null || requestId.isBlank()) {
+            model.addAttribute("message", "Request ID is required.");
             return "error";
         }
 
+        if (userName == null || userName.isBlank()) {
+            model.addAttribute("message", "Authentication is required.");
+            return "error";
+        }
+
+        String cleanUserName = userName.trim();
 
         ObjectId objectId;
 
         try {
-
-            objectId =
-                    new ObjectId(
-                            requestId.trim()
-                    );
-
+            objectId = new ObjectId(requestId.trim());
         } catch (IllegalArgumentException exception) {
-
-            model.addAttribute(
-                    "message",
-                    "Invalid request ID."
-            );
-
+            model.addAttribute("message", "Invalid request ID.");
             return "error";
         }
-
-
-        // ------------------------------------------------
-        // Validate authenticated user
-        // ------------------------------------------------
-
-        if (userName == null ||
-                userName.isBlank()) {
-
-            model.addAttribute(
-                    "message",
-                    "Authentication is required."
-            );
-
-            return "error";
-        }
-
-
-        String cleanUserName =
-                userName.trim();
-
-
-        // ------------------------------------------------
-        // Find request
-        // ------------------------------------------------
 
         ServiceRequest request =
-                serviceRequestRepository
-                        .findById(
-                                objectId
-                        )
-                        .orElse(null);
-
+                serviceRequestRepository.findById(objectId).orElse(null);
 
         if (request == null) {
-
-            model.addAttribute(
-                    "message",
-                    "Request not found."
-            );
-
+            model.addAttribute("message", "Request not found.");
             return "error";
         }
 
+        if (request.getUserName() == null
+                || !request.getUserName().equals(cleanUserName)) {
 
-        // ------------------------------------------------
-        // Ownership
-        // ------------------------------------------------
-
-        if (request.getUserName() == null ||
-                !request.getUserName()
-                        .equals(
-                                cleanUserName
-                        )) {
-
-            model.addAttribute(
-                    "message",
-                    "You are not allowed to pay for this request."
-            );
-
+            model.addAttribute("message", "You are not allowed to pay for this request.");
             return "error";
         }
-
-
-        // ------------------------------------------------
-        // Request must be waiting for payment
-        // ------------------------------------------------
-
-        if (request.getStatus()
-                != ServiceRequestStatus.PAYMENT_PENDING) {
-
-            if (request.getStatus()
-                    == ServiceRequestStatus.COMPLETED) {
-
-                model.addAttribute(
-                        "message",
-                        "Payment has already been completed."
-                );
-
-            } else {
-
-                model.addAttribute(
-                        "message",
-                        "Payment is not available for this request."
-                );
-            }
-
-            return "error";
-        }
-
-
-        // ------------------------------------------------
-        // Validate amount
-        // ------------------------------------------------
-
-        Double finalPrice =
-                request.getFinalPrice();
-
-
-        if (finalPrice == null ||
-                !Double.isFinite(finalPrice) ||
-                finalPrice <= 0.0) {
-
-            model.addAttribute(
-                    "message",
-                    "Invalid payment amount."
-            );
-
-            return "error";
-        }
-
-
-        // ------------------------------------------------
-        // Existing payment
-        // ------------------------------------------------
-
-        Payment existingPayment =
-                paymentRepository
-                        .findByServiceRequestId(
-                                request.getId()
-                        )
-                        .orElse(null);
-
-
-        if (existingPayment != null) {
-
-            if ("SUCCESS".equalsIgnoreCase(
-                    existingPayment.getStatus().getValue()
-            )) {
-
-                model.addAttribute(
-                        "message",
-                        "Payment has already been completed."
-                );
-
-            } else {
-
-                model.addAttribute(
-                        "message",
-                        "A payment is already being processed."
-                );
-            }
-
-            return "error";
-        }
-
-
-        LocalDateTime now =
-                LocalDateTime.now();
-
-
-        // =================================================
-        // CURRENTLY SIMULATED PAYMENT
-        // =================================================
-
-        Payment payment =
-                new Payment();
-
-
-        payment.setServiceRequestId(
-                request.getId()
-        );
-
-
-        payment.setAmount(
-                finalPrice
-        );
-
-
-        payment.setPaymentMethod(
-                "ONLINE"
-        );
-
-
-        payment.setTransactionId(
-                UUID.randomUUID()
-                        .toString()
-        );
-
 
         /*
-         * This remains the current simulated payment.
-         *
-         * Real Razorpay order creation, callback verification
-         * and webhook handling will be introduced as one
-         * coordinated payment-gateway batch.
+         * createOrder() itself throws IllegalStateException when the
+         * request isn't PAYMENT_PENDING or is already paid, and safely
+         * returns the *existing* order when one was already created —
+         * that's what makes this GET endpoint safe to reload (e.g. the
+         * user closes the Razorpay popup and comes back) instead of
+         * minting a duplicate order every time.
          */
-        payment.setStatus(
-               PaymentStatus.CAPTURED
-        );
-
-
-        payment.setPaidAt(
-                now
-        );
-
-
-        // =================================================
-        // SAVE PAYMENT
-        // =================================================
+        RazorpayOrderCreationService.OrderCreationResult orderResult;
 
         try {
 
-            paymentRepository.save(
-                    payment
+            orderResult = orderCreationService.createOrder(
+                    objectId,
+                    cleanUserName
             );
 
-            auditLogService.log(
-                    "PAYMENT_SUCCESS",
-                    "PAYMENT",
-                    payment.getTransactionId(),
-                    "Payment of " + finalPrice
-                            + " recorded for service request "
-                            + request.getId() + "."
+        } catch (SecurityException exception) {
+
+            model.addAttribute("message", "You are not allowed to pay for this request.");
+            return "error";
+
+        } catch (IllegalArgumentException exception) {
+
+            model.addAttribute("message", exception.getMessage());
+            return "error";
+
+        } catch (IllegalStateException exception) {
+
+            model.addAttribute("message", exception.getMessage());
+            return "error";
+
+        } catch (Exception exception) {
+
+            log.error(
+                    "Unable to create Razorpay order for checkout page: requestId={}, userName={}",
+                    requestId,
+                    cleanUserName,
+                    exception
             );
 
-        } catch (DuplicateKeyException exception) {
-
-            model.addAttribute(
-                    "message",
-                    "Payment has already been processed."
-            );
-
+            model.addAttribute("message", "Unable to start payment. Please try again shortly.");
             return "error";
         }
 
+        User user = userRepository.findByUserName(cleanUserName);
 
-        // =================================================
-        // ATOMIC REQUEST TRANSITION
-        // =================================================
+        model.addAttribute("requestId", request.getId().toHexString());
+        model.addAttribute("serviceName", request.getServiceName());
+        model.addAttribute("workerPrice", request.getWorkerPrice());
+        model.addAttribute("platformCharge", request.getPlatformCharge());
+        model.addAttribute("finalPrice", request.getFinalPrice());
 
-        Query requestQuery =
-                new Query(
-                        new Criteria()
-                                .andOperator(
+        model.addAttribute("razorpayKeyId", orderCreationService.getKeyId());
+        model.addAttribute("razorpayOrderId", orderResult.orderId());
+        model.addAttribute("amountInSmallestUnit", orderResult.amount());
+        model.addAttribute("currency", orderResult.currency());
 
-                                        Criteria.where("_id")
-                                                .is(
-                                                        objectId
-                                                ),
+        model.addAttribute("prefillName", cleanUserName);
+        model.addAttribute("prefillEmail", user == null ? "" : nullToEmpty(user.getEmail()));
+        model.addAttribute("prefillContact", user == null ? "" : nullToEmpty(user.getPhoneNumber()));
 
-                                        Criteria.where("userName")
-                                                .is(
-                                                        cleanUserName
-                                                ),
-
-                                        Criteria.where("status")
-                                                .is(
-                                                        ServiceRequestStatus
-                                                                .PAYMENT_PENDING
-                                                )
-                                )
-                );
+        return "payment";
+    }
 
 
-        Update requestUpdate =
-                new Update()
-                        .set(
-                                "paymentId",
-                                payment.getId()
-                                        .toHexString()
-                        )
-                        .set(
-                                "paymentStatus",
-                                "SUCCESS"
-                        )
-                        .set(
-                                "status",
-                                ServiceRequestStatus
-                                        .COMPLETED
-                        )
-                        .set(
-                                "completedAt",
-                                request.getCompletedAt() == null
-                                        ? now
-                                        : request.getCompletedAt()
-                        )
-                        .set(
-                                "updatedAt",
-                                now
-                        );
+    // ====================================================
+    // VERIFY PAYMENT (after Razorpay checkout succeeds)
+    // ====================================================
 
+    @Transactional
+    public String verifyPayment(
+            String razorpayOrderId,
+            String razorpayPaymentId,
+            String razorpaySignature,
+            String userName,
+            Model model
+    ) {
+
+        if (userName == null || userName.isBlank()) {
+            model.addAttribute("message", "Authentication is required.");
+            return "error";
+        }
+
+        if (razorpayOrderId == null || razorpayOrderId.isBlank()
+                || razorpayPaymentId == null || razorpayPaymentId.isBlank()
+                || razorpaySignature == null || razorpaySignature.isBlank()) {
+
+            model.addAttribute("message", "Incomplete payment response. Please try again.");
+            return "error";
+        }
+
+        String cleanUserName = userName.trim();
+        String cleanOrderId = razorpayOrderId.trim();
+
+        /*
+         * Scoping the lookup to (orderId, userName) together is the
+         * ownership check — nobody can complete somebody else's
+         * request just by knowing an order ID, and it doubles as the
+         * "does this order even belong to a real pending request"
+         * check in one query.
+         */
+        ServiceRequest request =
+                serviceRequestRepository
+                        .findByOrderIdAndUserName(cleanOrderId, cleanUserName)
+                        .orElse(null);
+
+        if (request == null) {
+            model.addAttribute("message", "Payment request not found.");
+            return "error";
+        }
+
+        if (request.getStatus() == ServiceRequestStatus.COMPLETED
+                && razorpayPaymentId.trim().equals(request.getRazorpayPaymentId())) {
+
+            // Already verified (e.g. the user refreshed the callback page).
+            model.addAttribute("requestId", request.getId().toHexString());
+            model.addAttribute("serviceName", request.getServiceName());
+            model.addAttribute("amount", request.getFinalPrice());
+            return "rating";
+        }
+
+        RazorpayPaymentService.PaymentResult result;
+
+        try {
+
+            result = razorpayPaymentService.verifyAndComplete(
+                    request,
+                    razorpayPaymentId.trim(),
+                    razorpaySignature.trim()
+            );
+
+        } catch (SecurityException exception) {
+
+            log.warn(
+                    "Payment verification rejected (signature/gateway mismatch): requestId={}, orderId={}",
+                    request.getId(),
+                    cleanOrderId
+            );
+
+            model.addAttribute("message", "Payment verification failed. If money was deducted, it will be refunded automatically.");
+            return "error";
+
+        } catch (IllegalStateException exception) {
+
+            model.addAttribute("message", exception.getMessage());
+            return "error";
+
+        } catch (IllegalArgumentException exception) {
+
+            model.addAttribute("message", exception.getMessage());
+            return "error";
+
+        } catch (Exception exception) {
+
+            log.error(
+                    "Unexpected error verifying payment: requestId={}, orderId={}",
+                    request.getId(),
+                    cleanOrderId,
+                    exception
+            );
+
+            model.addAttribute("message", "Unable to complete payment. Please contact support if money was deducted.");
+            return "error";
+        }
+
+        if (!result.success()) {
+            model.addAttribute("message", "Payment could not be verified.");
+            return "error";
+        }
 
         ServiceRequest completedRequest =
-                mongoTemplate.findAndModify(
-                        requestQuery,
-                        requestUpdate,
-                        FindAndModifyOptions
-                                .options()
-                                .returnNew(true),
-                        ServiceRequest.class
-                );
-
-
-        if (completedRequest == null) {
-
-            /*
-             * The payment record was already inserted, but the
-             * corresponding request transition was no longer
-             * possible.
-             *
-             * Remove the simulated payment so we do not leave a
-             * successful payment record attached to a request
-             * that did not transition.
-             */
-            try {
-
-                paymentRepository.deleteById(
-                        payment.getId()
-                );
-
-            } catch (Exception deleteException) {
-
-                log.error(
-                        "Payment record cleanup failed after request transition conflict. paymentId={}, requestId={}",
-                        payment.getId(),
-                        objectId,
-                        deleteException
-                );
-            }
-
-
-            model.addAttribute(
-                    "message",
-                    "Payment could not be completed because the request was already processed."
-            );
-
-            return "error";
-        }
-
-
-        // =================================================
-        // WORKER UPDATE
-        // =================================================
-
-        Worker worker = null;
-
-
-        if (completedRequest
-                .getAcceptedWorkerId() != null) {
-
-            worker =
-                    workerRepository
-                            .findById(
-                                    completedRequest
-                                            .getAcceptedWorkerId()
-                            )
-                            .orElse(null);
-
-
-            if (worker != null) {
-
-                int completedJobs =
-                        worker.getCompletedJobs() == null
-                                ? 0
-                                : worker.getCompletedJobs();
-
-
-                worker.setCompletedJobs(
-                        completedJobs + 1
-                );
-
-
-                worker.setAvailable(
-                        worker.isActive() &&
-                                worker.isVerified()
-                );
-
-
-                worker.setUpdatedAt(
-                        now
-                );
-
-
-                workerRepository.save(
-                        worker
-                );
-            }
-        }
-
-
-        // =================================================
-        // RELEASE USER ACTIVE REQUEST LOCK
-        // =================================================
-
-        userActiveRequestLockRepository
-                .deleteByUserName(
-                        completedRequest.getUserName()
-                );
-
+                serviceRequestRepository.findById(request.getId()).orElse(request);
 
         // =================================================
         // WORKER PAYMENT NOTIFICATION
         // =================================================
+
+        Worker worker = null;
+
+        if (completedRequest.getAcceptedWorkerId() != null) {
+
+            worker = workerRepository
+                    .findById(completedRequest.getAcceptedWorkerId())
+                    .orElse(null);
+        }
 
         // Fire-and-forget: payment/request state has already
         // succeeded, and nothing downstream waits on this.
@@ -515,54 +288,28 @@ public class PaymentService {
                 completedRequest
         );
 
-
         // =================================================
         // USER RATING NUDGE
         // =================================================
 
-        /*
-         * Payment is the natural end of the job lifecycle from the
-         * user's side, so this is the right moment to nudge them to
-         * rate the worker — a short SMS ping rather than another
-         * email, since this is a "quick, optional favor" ask, not
-         * something with real content to convey.
-         */
         User completedRequestUser =
-                userRepository.findByUserName(
-                        completedRequest.getUserName()
-                );
+                userRepository.findByUserName(completedRequest.getUserName());
 
-        userNotificationDispatcher.notifyRatingNudge(
-                completedRequestUser
-        );
-
+        userNotificationDispatcher.notifyRatingNudge(completedRequestUser);
 
         // =================================================
         // RATING PAGE
         // =================================================
 
-        model.addAttribute(
-                "requestId",
-                completedRequest
-                        .getId()
-                        .toHexString()
-        );
-
-
-        model.addAttribute(
-                "serviceName",
-                completedRequest
-                        .getServiceName()
-        );
-
-
-        model.addAttribute(
-                "amount",
-                completedRequest
-                        .getFinalPrice()
-        );
-
+        model.addAttribute("requestId", completedRequest.getId().toHexString());
+        model.addAttribute("serviceName", completedRequest.getServiceName());
+        model.addAttribute("amount", completedRequest.getFinalPrice());
 
         return "rating";
+    }
+
+
+    private String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 }

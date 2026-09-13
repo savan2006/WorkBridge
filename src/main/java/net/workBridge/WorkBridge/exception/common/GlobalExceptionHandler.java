@@ -4,6 +4,10 @@ import lombok.extern.slf4j.Slf4j;
 import net.workBridge.WorkBridge.dto.common.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -165,6 +169,74 @@ public class GlobalExceptionHandler {
                                 false,
                                 409,
                                 exception.getMessage(),
+                                null
+                        )
+                );
+    }
+
+
+    // ====================================================
+    // INVALID INPUT / MALFORMED REQUEST
+    // ====================================================
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiResponse<Void>>
+    handleMethodArgumentNotValid(
+            MethodArgumentNotValidException exception
+    ) {
+
+        String message = exception.getBindingResult()
+                .getAllErrors()
+                .stream()
+                .findFirst()
+                .map(error -> error instanceof FieldError fieldError
+                        ? fieldError.getDefaultMessage()
+                        : error.getDefaultMessage())
+                .orElse("Invalid request payload.");
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(
+                        new ApiResponse<>(
+                                false,
+                                400,
+                                message,
+                                null
+                        )
+                );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>>
+    handleHttpMessageNotReadable(
+            HttpMessageNotReadableException exception
+    ) {
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(
+                        new ApiResponse<>(
+                                false,
+                                400,
+                                "Request body is missing or malformed.",
+                                null
+                        )
+                );
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiResponse<Void>>
+    handleMissingParameter(
+            MissingServletRequestParameterException exception
+    ) {
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(
+                        new ApiResponse<>(
+                                false,
+                                400,
+                                "Missing required parameter: " + exception.getParameterName(),
                                 null
                         )
                 );

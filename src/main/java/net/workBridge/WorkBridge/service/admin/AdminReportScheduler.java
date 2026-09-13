@@ -136,7 +136,13 @@ public class AdminReportScheduler {
             return new String[0];
         }
 
-        return raw.split(",");
+        // "a@x.com, b@x.com" (space after the comma) is a common way
+        // to set this env var by hand — trim so a stray leading space
+        // never ends up as part of the address JavaMail sends to.
+        return java.util.Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(email -> !email.isEmpty())
+                .toArray(String[]::new);
     }
 
 }

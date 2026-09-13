@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.worker;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.worker.WorkerPerformanceResponse;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
 import net.workBridge.WorkBridge.entity.worker.Worker;
@@ -132,79 +134,40 @@ public class WorkerPerformanceAnalyticsService {
                 requests.size();
 
         response.setAcceptanceRate(
-
-                totalRequests == 0
-
-                        ? 0
-
-                        : Math.round(
-
-                        (accepted * 100.0 / totalRequests)
-
-                        * 100
-
-                ) / 100.0
-
+                MathUtils.safePercentage(
+                        accepted,
+                        totalRequests
+                )
         );
 
         response.setCompletionRate(
-
-                accepted == 0
-
-                        ? 0
-
-                        : Math.round(
-
-                        (completed * 100.0 / accepted)
-
-                        * 100
-
-                ) / 100.0
-
+                MathUtils.safePercentage(
+                        completed,
+                        accepted
+                )
         );
 
         response.setCancellationRate(
-
-                accepted == 0
-
-                        ? 0
-
-                        : Math.round(
-
-                        (cancelled * 100.0 / accepted)
-
-                        * 100
-
-                ) / 100.0
-
+                MathUtils.safePercentage(
+                        cancelled,
+                        accepted
+                )
         );
 
         response.setAverageCompletionTime(
-
                 completionCount == 0
-
                         ? 0
-
-                        : Math.round(
-
-                        (completionMinutes * 100.0 / completionCount)
-
-                ) / 100.0
-
+                        : MathUtils.round2(
+                                completionMinutes / (double) completionCount
+                        )
         );
 
         response.setAverageResponseTime(
-
                 responseCount == 0
-
                         ? 0
-
-                        : Math.round(
-
-                        (responseMinutes * 100.0 / responseCount)
-
-                ) / 100.0
-
+                        : MathUtils.round2(
+                                responseMinutes / (double) responseCount
+                        )
         );
 
         return response;

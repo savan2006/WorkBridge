@@ -11,7 +11,7 @@ public class UsernameRegistry {
     @Id
     private ObjectId id;
 
-    @Indexed(unique = true)
+    @Indexed(name = "username_registry_userName_unique_sparse", unique = true, sparse = true)
     private String userName;
 
     private String role;

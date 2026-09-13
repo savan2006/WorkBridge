@@ -620,6 +620,41 @@ public class AdminController {
 
 
     // ====================================================
+    // REQUESTS - RESOLVE DISPUTE (REQUIRE PAYMENT)
+    // ====================================================
+
+    /*
+     * For a request auto-escalated to DISPUTE (customer never
+     * confirmed/rejected completion in time) where the admin has
+     * determined the work was genuinely done and payment is owed.
+     * Reopens it as PAYMENT_PENDING and notifies the customer with
+     * a real payment link — see AdminRequestService for why this
+     * can't just auto-charge them.
+     *
+     * The other two resolutions for a disputed request are the
+     * existing cancel/close endpoints above: cancel (work wasn't
+     * done, worker isn't paid) or close (admin is waiving it).
+     */
+    @PutMapping(
+            "/requests/{requestId}/resolve-dispute/require-payment"
+    )
+    public ResponseEntity<String>
+    resolveDisputeRequirePayment(
+            @PathVariable String requestId
+    ) {
+
+        adminRequestService.resolveDisputeRequirePayment(
+                requestId
+        );
+
+
+        return ResponseEntity.ok(
+                "Dispute resolved — customer notified that payment is due."
+        );
+    }
+
+
+    // ====================================================
     // REQUESTS - TIMELINE
     // ====================================================
 

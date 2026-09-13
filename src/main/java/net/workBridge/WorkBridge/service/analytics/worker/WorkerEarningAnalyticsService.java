@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.worker;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.worker.WorkerEarningResponse;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
 import net.workBridge.WorkBridge.entity.worker.Worker;
@@ -132,7 +134,9 @@ public class WorkerEarningAnalyticsService {
         }
 
         response.setEarnings(
-                Math.round(earnings * 100.0) / 100.0
+                MathUtils.round2(
+                earnings
+        )
         );
 
         response.setCompletedJobs(
@@ -147,12 +151,9 @@ public class WorkerEarningAnalyticsService {
 
             response.setAverageJobValue(
 
-                    Math.round(
-
-                            (earnings / completedJobs)
-                                    * 100.0
-
-                    ) / 100.0
+                    MathUtils.round2(
+                (earnings / completedJobs)
+        )
 
             );
 

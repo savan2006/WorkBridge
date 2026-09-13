@@ -17,7 +17,7 @@ public class Admin {
     private ObjectId id;
 
 
-    @Indexed(unique = true)
+    @Indexed(name = "admin_userName_unique_sparse", unique = true, sparse = true)
     private String userName;
 
 

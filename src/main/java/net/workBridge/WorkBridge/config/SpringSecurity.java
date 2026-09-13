@@ -16,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -59,6 +60,35 @@ public class SpringSecurity {
 
 
     // ====================================================
+    // SESSION REGISTRY LISTENER
+    // ====================================================
+
+    /*
+     * Without this, maximumSessions(1) + maxSessionsPreventsLogin(true)
+     * below silently breaks in a way that's easy to miss in testing
+     * but hits every real user eventually: Spring Security's
+     * SessionRegistry only finds out a session has ended (browser
+     * closed without logging out, session timed out, container
+     * restarted) via ServletContext session-destroyed events. Nothing
+     * publishes those events into Spring's ApplicationContext unless
+     * this listener is registered — so the registry keeps believing a
+     * long-dead session is still "the one active session" for that
+     * account, and maxSessionsPreventsLogin(true) then refuses every
+     * subsequent login attempt for that user until the session
+     * happens to be evicted some other way. This is also exactly the
+     * scenario PasswordResetService's revokeAllForUser() comment
+     * describes wanting to prevent (kicking out a stale/compromised
+     * session) — without this listener, a stale browser session
+     * doesn't fully go away just because the JWT refresh tokens were
+     * revoked.
+     */
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
+    }
+
+
+    // ====================================================
     // CORS
     // ====================================================
 
@@ -67,8 +97,22 @@ public class SpringSecurity {
 
         CorsConfiguration configuration = new CorsConfiguration();
 
+        /*
+         * A stray space after a comma in the env var — e.g.
+         * "https://app.example.com, https://admin.example.com",
+         * which is how people naturally type these — would leave
+         * the second origin as " https://admin.example.com". CORS
+         * origin matching is exact-string, and a browser's Origin
+         * header never has leading whitespace, so that origin would
+         * silently never match and every request from it would be
+         * blocked with no obvious cause. Same class of bug as the
+         * admin-report recipient list — trim each entry.
+         */
         List<String> origins =
-                Arrays.asList(allowedOrigins.split(","));
+                Arrays.stream(allowedOrigins.split(","))
+                        .map(String::trim)
+                        .filter(origin -> !origin.isEmpty())
+                        .collect(java.util.stream.Collectors.toList());
 
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(
@@ -237,6 +281,30 @@ public class SpringSecurity {
 
 
                         // -----------------------------------------
+                        // PUBLIC DISCOVERY ANALYTICS
+                        // -----------------------------------------
+
+                        /*
+                         * PublicAnalyticsController (package
+                         * ...analytics.publicapi) is mapped under
+                         * /user/analytics/** — top-rated workers,
+                         * trending services, city availability, etc.
+                         * This data is meant to be visible to a
+                         * visitor who hasn't signed up yet (e.g. a
+                         * homepage). Without this rule it silently
+                         * fell through to the /user/** hasRole(USER)
+                         * rule below, so "public" discovery data was
+                         * actually locked behind login the whole time.
+                         * Must stay above the /user/** rule — Spring
+                         * Security uses first-match-wins ordering.
+                         */
+                        .requestMatchers(
+                                "/user/analytics/**"
+                        )
+                        .permitAll()
+
+
+                        // -----------------------------------------
                         // USER
                         // -----------------------------------------
 
@@ -354,11 +422,11 @@ public class SpringSecurity {
                 // =================================================
 
                 .csrf(csrf -> csrf
-
+ 
                         .csrfTokenRepository(
                                 csrfTokenRepository
                         )
-
+ 
                         .ignoringRequestMatchers(
                                 "/auth/signup/user",
                                 "/auth/signup/worker",
@@ -366,7 +434,33 @@ public class SpringSecurity {
                         )
                 )
 
-
+                .headers(headers -> headers
+                        .httpStrictTransportSecurity(hsts -> hsts
+                                .includeSubDomains(true)
+                                .preload(true)
+                                .maxAgeInSeconds(31536000)
+                        )
+                        .frameOptions(frame -> frame.deny())
+                        .contentSecurityPolicy(csp -> csp
+                                /*
+                                 * script-src/frame-src/connect-src/img-src carry an
+                                 * explicit allowance for Razorpay's own domains.
+                                 * checkout.js MUST be loaded from
+                                 * checkout.razorpay.com directly (Razorpay's PCI
+                                 * compliance requirement — it cannot be bundled or
+                                 * self-hosted), it opens payment methods in an
+                                 * embedded iframe/popup from api.razorpay.com, and
+                                 * it calls home to those domains for the actual
+                                 * charge + fraud-signal beacons. Without these the
+                                 * "Pay now" button silently does nothing — the
+                                 * script never loads and no error is obvious to a
+                                 * user, only in the browser console.
+                                 */
+                                .policyDirectives("default-src 'self'; img-src 'self' data: https://*.razorpay.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com; frame-src https://api.razorpay.com https://checkout.razorpay.com; connect-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com; object-src 'none'; frame-ancestors 'none';")
+                        )
+                )
+ 
+ 
                 // =================================================
                 // SESSION
                 // =================================================

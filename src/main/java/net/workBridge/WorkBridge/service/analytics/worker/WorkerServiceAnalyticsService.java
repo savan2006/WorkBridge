@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.worker;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.worker.WorkerServiceAnalyticsResponse;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
 import net.workBridge.WorkBridge.entity.worker.Worker;
@@ -166,14 +168,10 @@ public class WorkerServiceAnalyticsService {
 
             response.setMonthlyPerformance(
 
-                    Math.round(
-
-                            (monthlyCompleted * 100.0 /
+                    MathUtils.round2(
+                (monthlyCompleted * 100.0 /
                                     monthlyTotal)
-
-                                    * 100
-
-                    ) / 100.0
+        )
 
             );
 

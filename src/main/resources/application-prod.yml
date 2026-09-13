@@ -1,0 +1,438 @@
+## =============================================================
+## PRODUCTION PROFILE — activated by SPRING_PROFILES_ACTIVE=prod
+## =============================================================
+## This file is intentionally self-contained: every setting the
+## app actually uses is written out here explicitly, rather than
+## quietly relying on values inherited from the base
+## application.yml. That makes this file the single place to look
+## to know exactly how the app behaves in production — nothing
+## hidden in another file.
+##
+## Every value below that has NO ":default" after it is REQUIRED —
+## if the matching environment variable isn't set, the app refuses
+## to start rather than silently running with a wrong or insecure
+## value. That's deliberate: a production app that fails loudly at
+## startup is far safer than one that starts successfully but is
+## quietly broken or insecure.
+## =============================================================
+#
+#spring:
+#  config:
+#    activate:
+#      on-profile: prod
+#
+#  application:
+#    name: WorkBridge
+#
+#  data:
+#    mongodb:
+#      # REQUIRED — your real MongoDB Atlas (or other) connection string.
+#      uri: ${WORKBRIDGE_MONGO_URI}
+#      database: ${WORKBRIDGE_MONGO_DATABASE:WorkBridge}
+#      auto-index-creation: true
+#      # Required for every repository bean across the app
+#      # (UserRepository, WorkerRepository, PaymentRepository, etc.)
+#      # — see the note in the base application.yml for the full
+#      # explanation of why this must be true.
+#      repositories:
+#        enabled: ${MONGO_ENABLED:true}
+#
+#    redis:
+#      # REQUIRED — your real Redis (e.g. Upstash) connection URL.
+#      url: ${REDIS_URL}
+#      connect-timeout: 5s
+#      timeout: 5s
+#      jedis:
+#        pool:
+#          max-active: 8
+#          max-idle: 8
+#          min-idle: 0
+#
+#    rest:
+#      base-path: /api/rest
+#      default-page-size: 20
+#
+#  mail:
+#    # REQUIRED — your real SMTP host, username, and app password.
+#    host: ${WORKBRIDGE_MAIL_HOST}
+#    port: ${WORKBRIDGE_MAIL_PORT:587}
+#    username: ${WORKBRIDGE_MAIL_USERNAME}
+#    password: ${WORKBRIDGE_MAIL_PASSWORD}
+#    properties:
+#      mail:
+#        smtp:
+#          auth: true
+#          starttls:
+#            enable: true
+#            required: true
+#          socketFactory:
+#            port: 587
+#            class: javax.net.ssl.SSLSocketFactory
+#            fallback: false
+#
+#  session:
+#    store-type: none
+#    timeout: 30m
+#    redis:
+#      namespace: workbridge:session
+#      repository-type: indexed
+#
+#server:
+#  port: ${SERVER_PORT:8080}
+#  forward-headers-strategy: framework
+#
+#logging:
+#  level:
+#    root: INFO
+#    net.workBridge.WorkBridge: INFO
+#    org.springframework.security: WARN
+#    org.springframework.web: WARN
+#  pattern:
+#    console: "%d{yyyy-MM-dd HH:mm:ss} - %logger{36} - %msg%n"
+#  file:
+#    name: logs/workbridge.log
+#    max-size: 10MB
+#    max-history: 10
+#
+#app:
+#  # REQUIRED — your real deployed URL (used in email links, e.g.
+#  # password reset). If forgotten, real emails would silently link
+#  # to localhost instead of failing at startup, so this has no
+#  # fallback on purpose.
+#  base-url: ${APP_BASE_URL}
+#
+#geoapify:
+#  # REQUIRED — your real Geoapify API key.
+#  api-key: ${GEOAPIFY_API_KEY}
+#
+#workbridge:
+#  # REQUIRED — your real frontend domain(s), comma-separated.
+#  allowed-origins: ${WORKBRIDGE_ALLOWED_ORIGINS}
+#
+#  security:
+#    # Defaults to true (HTTPS-only cookies) in prod, unlike the
+#    # base config's false, which is only safe for plain-http
+#    # localhost. Override to false only if you're deliberately
+#    # testing prod mode locally over http.
+#    secure-cookies: ${WORKBRIDGE_SECURE_COOKIES:true}
+#
+#  jwt:
+#    # REQUIRED — your real, private JWT signing secret. Must be
+#    # different from any secret used in dev.
+#    secret: ${WORKBRIDGE_JWT_SECRET}
+#    issuer: ${WORKBRIDGE_JWT_ISSUER:workbridge}
+#    access-token-minutes: ${WORKBRIDGE_JWT_ACCESS_TOKEN_MINUTES:15}
+#    refresh-token-days: ${WORKBRIDGE_JWT_REFRESH_TOKEN_DAYS:7}
+#
+#  razorpay:
+#    # REQUIRED — use LIVE keys only once you're genuinely ready to
+#    # take real payments. Test keys (rzp_test_...) work fine here
+#    # too while you're still validating the deploy itself.
+#    key-id: ${RAZORPAY_KEY_ID}
+#    key-secret: ${RAZORPAY_KEY_SECRET}
+#    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET}
+#    currency: ${RAZORPAY_CURRENCY:INR}
+#
+#  sms:
+#    enabled: ${WORKBRIDGE_SMS_ENABLED:false}
+#    account-sid: ${TWILIO_ACCOUNT_SID:}
+#    auth-token: ${TWILIO_AUTH_TOKEN:}
+#    from-number: ${TWILIO_FROM_NUMBER:}
+#
+#  admin-report:
+#    recipient-emails: ${WORKBRIDGE_ADMIN_REPORT_EMAILS:}
+#    cron: ${WORKBRIDGE_ADMIN_REPORT_CRON:0 0 6 */4 * *}
+#
+## ==========================================================
+## ACTUATOR — health checks / metrics endpoints
+## ==========================================================
+#management:
+#  endpoint:
+#    health:
+#      show-details: when_authorized
+#      probes:
+#        enabled: true
+#  endpoints:
+#    web:
+#      exposure:
+#        include:
+#          - health
+#          - info
+#          - metrics
+#          - prometheus
+#  info:
+#    env:
+#      enabled: false
+#    java:
+#      enabled: true
+#    os:
+#      enabled: true
+#  health:
+#    livenessstate:
+#      enabled: true
+#    readinessstate:
+#      enabled: true
+
+
+
+
+
+
+
+
+
+
+
+# =============================================================
+# PRODUCTION PROFILE
+# =============================================================
+
+spring:
+
+  config:
+    activate:
+      on-profile: prod
+
+  application:
+    name: WorkBridge
+
+
+  # ==========================================================
+  # MONGODB
+  #
+  # SPRING BOOT 4:
+  #
+  # spring.mongodb.uri
+  # spring.mongodb.database
+  # ==========================================================
+
+  mongodb:
+
+    uri: ${WORKBRIDGE_MONGO_URI}
+
+    database: ${WORKBRIDGE_MONGO_DATABASE:WorkBridge}
+
+
+  data:
+
+    mongodb:
+
+      auto-index-creation: true
+
+      repositories:
+        enabled: ${MONGO_ENABLED:true}
+
+
+    redis:
+
+      url: ${REDIS_URL}
+
+      connect-timeout: 5s
+      timeout: 5s
+
+      jedis:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+
+    rest:
+      base-path: /api/rest
+      default-page-size: 20
+
+
+  mail:
+
+    host: ${WORKBRIDGE_MAIL_HOST}
+    port: ${WORKBRIDGE_MAIL_PORT:587}
+    username: ${WORKBRIDGE_MAIL_USERNAME}
+    password: ${WORKBRIDGE_MAIL_PASSWORD}
+
+    properties:
+
+      mail:
+
+        smtp:
+
+          auth: true
+
+          starttls:
+            enable: true
+            required: true
+
+          socketFactory:
+            port: 587
+            class: javax.net.ssl.SSLSocketFactory
+            fallback: false
+
+
+  session:
+    store-type: none
+    timeout: 30m
+
+    redis:
+      namespace: workbridge:session
+      repository-type: indexed
+
+
+# ==========================================================
+# SERVER
+# ==========================================================
+
+server:
+  port: ${SERVER_PORT:8080}
+  # See application.yml for the full explanation — "framework"
+  # only fixes scheme/host/port, never getRemoteAddr(), which is
+  # what login rate-limiting and every login audit log entry
+  # actually reads. "native" fixes both via Tomcat's RemoteIpValve.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      remote-ip-header: X-Forwarded-For
+      protocol-header: X-Forwarded-Proto
+      internal-proxies: ${WORKBRIDGE_TRUSTED_PROXIES:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.1[6-9]{1}\.\d{1,3}\.\d{1,3}|172\.2[0-9]{1}\.\d{1,3}\.\d{1,3}|172\.3[0-1]{1}\.\d{1,3}\.\d{1,3}}
+
+
+# ==========================================================
+# LOGGING
+# ==========================================================
+
+logging:
+
+  level:
+    root: INFO
+    net.workBridge.WorkBridge: INFO
+    org.springframework.security: WARN
+    org.springframework.web: WARN
+
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %logger{36} - %msg%n"
+
+  file:
+    name: logs/workbridge.log
+    max-size: 10MB
+    max-history: 10
+
+
+# ==========================================================
+# APPLICATION
+# ==========================================================
+
+app:
+  base-url: ${APP_BASE_URL}
+
+
+# ==========================================================
+# GEOAPIFY
+# ==========================================================
+
+geoapify:
+  api-key: ${GEOAPIFY_API_KEY}
+
+
+# ==========================================================
+# WORKBRIDGE
+# ==========================================================
+
+workbridge:
+
+  allowed-origins: ${WORKBRIDGE_ALLOWED_ORIGINS}
+
+  security:
+
+    secure-cookies: ${WORKBRIDGE_SECURE_COOKIES:true}
+
+
+  jwt:
+
+    secret: ${WORKBRIDGE_JWT_SECRET}
+
+    issuer: ${WORKBRIDGE_JWT_ISSUER:workbridge}
+
+    access-token-minutes:
+      ${WORKBRIDGE_JWT_ACCESS_TOKEN_MINUTES:15}
+
+    refresh-token-days:
+      ${WORKBRIDGE_JWT_REFRESH_TOKEN_DAYS:7}
+
+
+  razorpay:
+
+    key-id: ${RAZORPAY_KEY_ID}
+
+    key-secret: ${RAZORPAY_KEY_SECRET}
+
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET}
+
+    currency: ${RAZORPAY_CURRENCY:INR}
+
+
+  sms:
+
+    enabled: ${WORKBRIDGE_SMS_ENABLED:false}
+
+    account-sid: ${TWILIO_ACCOUNT_SID:}
+
+    auth-token: ${TWILIO_AUTH_TOKEN:}
+
+    from-number: ${TWILIO_FROM_NUMBER:}
+
+
+  admin-report:
+
+    recipient-emails:
+      ${WORKBRIDGE_ADMIN_REPORT_EMAILS:}
+
+    cron:
+      ${WORKBRIDGE_ADMIN_REPORT_CRON:0 0 6 */4 * *}
+
+
+# ==========================================================
+# ACTUATOR
+# ==========================================================
+
+management:
+
+  endpoint:
+
+    health:
+
+      show-details: when_authorized
+
+      probes:
+        enabled: true
+
+
+  endpoints:
+
+    web:
+
+      exposure:
+
+        include:
+          - health
+          - info
+          - metrics
+          - prometheus
+
+
+  info:
+
+    env:
+      enabled: false
+
+    java:
+      enabled: true
+
+    os:
+      enabled: true
+
+
+  health:
+
+    livenessstate:
+      enabled: true
+
+    readinessstate:
+      enabled: true

@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.admin;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.admin.AdminServiceStatisticsResponse;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
 import net.workBridge.WorkBridge.repository.request.ServiceRequestRepository;
@@ -264,9 +266,9 @@ public class AdminServiceAnalyticsService {
                                 previousMonthRequests
                 );
 
-        return Math.round(
-                growth * 100.0
-        ) / 100.0;
+        return MathUtils.round2(
+                growth
+        );
 
     }
 

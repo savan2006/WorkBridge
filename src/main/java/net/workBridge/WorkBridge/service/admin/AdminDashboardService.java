@@ -365,8 +365,8 @@ public class AdminDashboardService {
             double value
     ) {
 
-        return Math.round(
-                value * 100.0
-        ) / 100.0;
+        return net.workBridge.WorkBridge.util.MathUtils.round2(
+                value
+        );
     }
 }

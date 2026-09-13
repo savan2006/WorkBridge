@@ -35,7 +35,11 @@ public class RatingController {
     ) {
 
         String userName =
-                getAuthenticatedUserName();
+                getAuthenticatedUserName(model);
+
+        if (userName == null) {
+            return "error";
+        }
 
         return ratingService.submitRating(
                 requestId,
@@ -140,7 +144,16 @@ public class RatingController {
     // AUTHENTICATED USERNAME
     // ====================================================
 
-    private String getAuthenticatedUserName() {
+    /*
+     * Returns null (with a model message set) instead of throwing —
+     * this method backs an MVC (Thymeleaf) endpoint, but
+     * GlobalExceptionHandler is a @RestControllerAdvice that applies
+     * application-wide. An uncaught exception here would render as a
+     * raw JSON ApiResponse body instead of the branded "error" HTML
+     * page every other view in this rating/payment/completion flow
+     * uses.
+     */
+    private String getAuthenticatedUserName(Model model) {
 
         org.springframework.security.core.Authentication
                 authentication =
@@ -152,9 +165,12 @@ public class RatingController {
         if (authentication == null ||
                 !authentication.isAuthenticated()) {
 
-            throw new SecurityException(
-                    "Authentication is required"
+            model.addAttribute(
+                    "message",
+                    "Please login to continue."
             );
+
+            return null;
         }
 
         return authentication.getName();

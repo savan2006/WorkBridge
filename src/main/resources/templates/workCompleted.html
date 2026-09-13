@@ -1,10 +1,45 @@
 <!DOCTYPE html>
-<html>
+<html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Work Completed | WorkBridge</title>
-    <link rel="stylesheet" href="/css/workbridge.css">
+    <style>
+        /* Inlined WorkBridge styles (professional, condensed)
+           Kept class names compatible with templates. */
+        :root{--wb-ink:#0F1720;--wb-muted:#58606A;--wb-bg:#F6F7F8;--wb-surface:#FFFFFF;--wb-accent:#E07A2F;--wb-accent-deep:#C55F18;--wb-success:#2D7F63;--wb-danger:#B33F2E;--wb-line:#E6E9EA;--wb-display:'Space Grotesk','Segoe UI',sans-serif;--wb-body:'Inter','Segoe UI',system-ui,sans-serif;--radius-sm:6px}
+        *{box-sizing:border-box;margin:0;padding:0}
+        html,body{height:100%}
+        body{font-family:var(--wb-body);background:var(--wb-bg);color:var(--wb-ink);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:36px 20px;line-height:1.5}
+        .wb-card{width:100%;max-width:720px;background:var(--wb-surface);border:1px solid var(--wb-line);border-radius:calc(var(--radius-sm) + 0px);padding:40px;box-shadow:0 6px 18px rgba(15,23,32,0.06)}
+        .wb-brand{font-family:var(--wb-display);font-weight:700;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:var(--wb-muted);margin-bottom:20px}
+        .wb-brand span{color:var(--wb-accent)}
+        .wb-stamp{width:84px;height:84px;border:3px solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;margin-bottom:18px;transform:rotate(-4deg)}
+        .wb-stamp__glyph{font-size:30px}.wb-stamp__label{font-family:var(--wb-display);font-size:9px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;margin-top:6px}
+        .wb-stamp--confirmed{color:var(--wb-success)}.wb-stamp--declined{color:var(--wb-danger)}.wb-stamp--pending{color:var(--wb-accent-deep)}
+        .wb-heading{font-family:var(--wb-display);font-weight:700;font-size:24px;margin-bottom:8px;color:var(--wb-ink)}.wb-heading--sub{font-size:16px;color:var(--wb-muted)}
+        .wb-body-text{color:var(--wb-muted);font-size:15px;margin-bottom:8px}
+        .wb-divider{height:1px;background:var(--wb-line);margin:24px 0;border-radius:2px}
+        .wb-summary{border:1px solid var(--wb-line);border-radius:8px;overflow:hidden;margin:20px 0;background:linear-gradient(180deg,#fff,#fbfbfb)}
+        .wb-summary__row{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;font-size:14px;border-bottom:1px solid var(--wb-line)}
+        .wb-summary__row:last-child{border-bottom:none}.wb-summary__row--total{background:transparent;font-weight:700}
+        .wb-summary__label{color:var(--wb-muted)}.wb-summary__value{font-family:var(--wb-display);font-weight:700;text-align:right}
+        .wb-actions{display:flex;gap:12px;margin-top:22px}.wb-actions__form{flex:1;display:flex}.wb-body-text--fine{font-size:13px;color:var(--wb-muted)}
+        .wb-btn{flex:1;display:inline-flex;align-items:center;justify-content:center;font-family:var(--wb-body);font-weight:600;font-size:15px;padding:12px 18px;border-radius:8px;border:1px solid transparent;cursor:pointer;text-decoration:none;transition:all 0.12s ease}
+        .wb-btn--primary{background:var(--wb-accent);color:var(--wb-surface);box-shadow:0 4px 10px rgba(224,122,47,0.12)}.wb-btn--primary:hover{background:var(--wb-accent-deep);transform:translateY(-1px)}
+        .wb-btn--secondary{background:transparent;color:var(--wb-ink);border-color:var(--wb-line)}.wb-btn--secondary:hover{border-color:var(--wb-muted);transform:translateY(-1px)}
+        .wb-btn--decline{background:transparent;color:var(--wb-danger);border-color:var(--wb-danger)}.wb-btn--decline:hover{background:var(--wb-danger);color:var(--wb-surface)}
+        .wb-btn:focus-visible{outline:3px solid rgba(197,95,24,0.18);outline-offset:2px}
+        .wb-stars{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:8px;margin:18px 0}.wb-stars label{font-size:28px;color:var(--wb-line);cursor:pointer;transition:color 0.12s ease}
+        .wb-stars input:checked ~ label,.wb-stars label:hover,.wb-stars label:hover ~ label{color:var(--wb-accent)}
+        .wb-field{width:100%;font-family:var(--wb-body);font-size:14px;padding:12px 14px;border:1px solid var(--wb-line);border-radius:8px;background:var(--wb-surface);color:var(--wb-ink);margin-bottom:12px}
+        .wb-field:focus-visible{outline:2px solid rgba(197,95,24,0.18);outline-offset:2px}
+        .wb-field-label{display:block;font-size:13px;font-weight:600;color:var(--wb-muted);margin-bottom:8px}
+        .wb-footer{color:var(--wb-muted);font-size:13px;margin-top:22px;text-align:center}
+        .text-muted{color:var(--wb-muted)}.center{text-align:center}
+        @media (max-width:640px){.wb-card{padding:28px;margin:12px}.wb-heading{font-size:20px}.wb-actions{flex-direction:column}}
+        @media (prefers-reduced-motion:reduce){.wb-btn{transition:none;transform:none}}
+    </style>
 </head>
 <body>
 

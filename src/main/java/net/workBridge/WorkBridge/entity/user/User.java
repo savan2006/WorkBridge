@@ -21,7 +21,7 @@ public class User {
     private ObjectId id;
 
 
-    @Indexed(unique = true)
+    @Indexed(name = "userName_unique_sparse", unique = true, sparse = true)
     @NonNull
     private String userName;
 

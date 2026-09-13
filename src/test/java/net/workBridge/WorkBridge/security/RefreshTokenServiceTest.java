@@ -36,7 +36,7 @@ class RefreshTokenServiceTest {
     @BeforeEach
     void setUp() {
 
-        when(
+        lenient().when(
                 redisTemplate
                         .opsForValue()
         ).thenReturn(
@@ -44,7 +44,7 @@ class RefreshTokenServiceTest {
         );
 
 
-        when(
+        lenient().when(
                 redisTemplate
                         .opsForSet()
         ).thenReturn(
@@ -52,7 +52,7 @@ class RefreshTokenServiceTest {
         );
 
 
-        when(
+        lenient().when(
                 jwtService.hashRefreshToken(
                         anyString()
                 )
@@ -66,7 +66,7 @@ class RefreshTokenServiceTest {
         );
 
 
-        when(
+        lenient().when(
                 jwtService.getRefreshTokenLifetime()
         ).thenReturn(
                 Duration.ofDays(7)

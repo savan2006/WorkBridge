@@ -12,9 +12,11 @@ import net.workBridge.WorkBridge.exception.common.ResourceNotFoundException;
 import net.workBridge.WorkBridge.repository.rating.RatingRepository;
 import net.workBridge.WorkBridge.repository.request.ServiceRequestRepository;
 import net.workBridge.WorkBridge.repository.request.UserActiveRequestLockRepository;
+import net.workBridge.WorkBridge.repository.user.UserRepository;
 import net.workBridge.WorkBridge.repository.worker.WorkerRepository;
 import net.workBridge.WorkBridge.service.admin.AuditLogService;
 import net.workBridge.WorkBridge.service.request.CompletionService;
+import net.workBridge.WorkBridge.service.user.UserNotificationDispatcher;
 import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
@@ -44,6 +46,9 @@ public class AdminRequestService {
     private WorkerRepository workerRepository;
 
     @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
     private AdminRequestMapper adminRequestMapper;
 
 
@@ -58,6 +63,10 @@ public class AdminRequestService {
 
     @Autowired
     private CompletionService completionService;
+
+
+    @Autowired
+    private UserNotificationDispatcher userNotificationDispatcher;
 
 
     @Autowired
@@ -310,6 +319,159 @@ public class AdminRequestService {
                 "Service request CANCELLED by admin: requestId={}, previousStatus={}",
                 request.getId(),
                 oldStatus
+        );
+
+
+        return true;
+    }
+
+
+    // ====================================================
+    // RESOLVE DISPUTE — REQUIRE PAYMENT
+    // ====================================================
+
+    /*
+     * One of the resolution actions for a request an admin has
+     * reviewed after RequestExpirationService auto-escalated it to
+     * DISPUTE (customer never confirmed/rejected completion). This
+     * is for when the admin determines the work genuinely was done
+     * and the customer owes payment.
+     *
+     * This does NOT fabricate a payment — it sends the request back
+     * to PAYMENT_PENDING, the exact same state a normal completion
+     * confirmation produces, so the customer goes through the real
+     * /payment/checkout -> Razorpay flow. If they still don't pay,
+     * that's a genuine limitation of not holding a payment method on
+     * file, not something this method can force — same trade-off
+     * every marketplace without stored-card mandates has.
+     *
+     * The other two resolutions reuse existing methods rather than
+     * duplicating logic: cancelRequest() (customer was right, work
+     * wasn't done — worker isn't paid) and closeRequest() (admin is
+     * waiving it — e.g. compensating the worker outside the
+     * platform — without reopening it for payment).
+     */
+    public boolean resolveDisputeRequirePayment(
+            String requestId
+    ) {
+
+        ObjectId id =
+                convertObjectId(
+                        requestId
+                );
+
+
+        ServiceRequest existingRequest =
+                serviceRequestRepository
+                        .findById(id)
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "Service request not found"
+                                )
+                        );
+
+
+        if (existingRequest.getStatus() !=
+                ServiceRequestStatus.DISPUTE) {
+
+            throw new IllegalStateException(
+                    "Only a disputed request can be resolved this way. "
+                            + "Current status: "
+                            + existingRequest.getStatus()
+            );
+        }
+
+
+        LocalDateTime now =
+                LocalDateTime.now();
+
+
+        // =================================================
+        // ATOMIC RESOLUTION
+        // =================================================
+
+        Query query =
+                new Query(
+                        new Criteria()
+                                .andOperator(
+
+                                        Criteria.where("_id")
+                                                .is(id),
+
+                                        Criteria.where("status")
+                                                .is(
+                                                        ServiceRequestStatus
+                                                                .DISPUTE
+                                                )
+                                )
+                );
+
+
+        Update update =
+                new Update()
+                        .set(
+                                "status",
+                                ServiceRequestStatus
+                                        .PAYMENT_PENDING
+                        )
+                        .set(
+                                "updatedAt",
+                                now
+                        );
+
+
+        ServiceRequest request =
+                mongoTemplate.findAndModify(
+                        query,
+                        update,
+                        FindAndModifyOptions
+                                .options()
+                                .returnNew(true),
+                        ServiceRequest.class
+                );
+
+
+        if (request == null) {
+
+            throw new IllegalStateException(
+                    "Request was changed by another operation. "
+                            + "Please reload the request and try again."
+            );
+        }
+
+
+        // ------------------------------------------------
+        // Notify customer — real payment link, real flow
+        // ------------------------------------------------
+
+        net.workBridge.WorkBridge.entity.user.User user =
+                userRepository.findByUserName(
+                        request.getUserName()
+                );
+
+        userNotificationDispatcher.notifyPaymentRequiredAfterDispute(
+                user,
+                request
+        );
+
+
+        // ------------------------------------------------
+        // Audit
+        // ------------------------------------------------
+
+        auditLogService.log(
+                "ADMIN_RESOLVE_DISPUTE_REQUIRE_PAYMENT",
+                "SERVICE_REQUEST",
+                request.getId()
+                        .toHexString(),
+                "Dispute resolved by administrator: customer required "
+                        + "to pay. Request reopened for payment."
+        );
+
+
+        log.warn(
+                "Dispute RESOLVED (require payment) by admin: requestId={}",
+                request.getId()
         );
 
 

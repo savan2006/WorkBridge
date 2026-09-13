@@ -42,9 +42,9 @@ public class AdminPaymentService {
             total += request.getPlatformCharge();
         }
 
-        return Math.round(
-                total * 100.0
-        ) / 100.0;
+        return net.workBridge.WorkBridge.util.MathUtils.round2(
+                total
+        );
     }
 
 

@@ -99,9 +99,25 @@ public class ApiAuthController {
 
     @PostMapping("/login")
     public ResponseEntity<JwtTokenResponse> login(
-            @Valid @RequestBody LoginRequest request,
+            @Valid @RequestBody(required = false) LoginRequest request,
             HttpServletRequest httpRequest
     ) {
+
+        if (request == null ||
+                request.getUserName() == null ||
+                request.getPassword() == null ||
+                request.getUserName().isBlank() ||
+                request.getPassword().isBlank()) {
+
+            return ResponseEntity
+                    .status(HttpStatus.BAD_REQUEST)
+                    .body(
+                            errorResponse(
+                                    400,
+                                    "Username and password are required"
+                            )
+                    );
+        }
 
         String userName =
                 request.getUserName()

@@ -4,7 +4,42 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Secure Payment | WorkBridge</title>
-    <link rel="stylesheet" href="/css/workbridge.css">
+    <style>
+        /* Inlined WorkBridge styles (professional, condensed)
+           Kept class names compatible with templates. */
+        :root{--wb-ink:#0F1720;--wb-muted:#58606A;--wb-bg:#F6F7F8;--wb-surface:#FFFFFF;--wb-accent:#E07A2F;--wb-accent-deep:#C55F18;--wb-success:#2D7F63;--wb-danger:#B33F2E;--wb-line:#E6E9EA;--wb-display:'Space Grotesk','Segoe UI',sans-serif;--wb-body:'Inter','Segoe UI',system-ui,sans-serif;--radius-sm:6px}
+        *{box-sizing:border-box;margin:0;padding:0}
+        html,body{height:100%}
+        body{font-family:var(--wb-body);background:var(--wb-bg);color:var(--wb-ink);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:36px 20px;line-height:1.5}
+        .wb-card{width:100%;max-width:720px;background:var(--wb-surface);border:1px solid var(--wb-line);border-radius:calc(var(--radius-sm) + 0px);padding:40px;box-shadow:0 6px 18px rgba(15,23,32,0.06)}
+        .wb-brand{font-family:var(--wb-display);font-weight:700;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:var(--wb-muted);margin-bottom:20px}
+        .wb-brand span{color:var(--wb-accent)}
+        .wb-stamp{width:84px;height:84px;border:3px solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;margin-bottom:18px;transform:rotate(-4deg)}
+        .wb-stamp__glyph{font-size:30px}.wb-stamp__label{font-family:var(--wb-display);font-size:9px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;margin-top:6px}
+        .wb-stamp--confirmed{color:var(--wb-success)}.wb-stamp--declined{color:var(--wb-danger)}.wb-stamp--pending{color:var(--wb-accent-deep)}
+        .wb-heading{font-family:var(--wb-display);font-weight:700;font-size:24px;margin-bottom:8px;color:var(--wb-ink)}.wb-heading--sub{font-size:16px;color:var(--wb-muted)}
+        .wb-body-text{color:var(--wb-muted);font-size:15px;margin-bottom:8px}
+        .wb-divider{height:1px;background:var(--wb-line);margin:24px 0;border-radius:2px}
+        .wb-summary{border:1px solid var(--wb-line);border-radius:8px;overflow:hidden;margin:20px 0;background:linear-gradient(180deg,#fff,#fbfbfb)}
+        .wb-summary__row{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;font-size:14px;border-bottom:1px solid var(--wb-line)}
+        .wb-summary__row:last-child{border-bottom:none}.wb-summary__row--total{background:transparent;font-weight:700}
+        .wb-summary__label{color:var(--wb-muted)}.wb-summary__value{font-family:var(--wb-display);font-weight:700;text-align:right}
+        .wb-actions{display:flex;gap:12px;margin-top:22px}.wb-actions__form{flex:1;display:flex}.wb-body-text--fine{font-size:13px;color:var(--wb-muted)}
+        .wb-btn{flex:1;display:inline-flex;align-items:center;justify-content:center;font-family:var(--wb-body);font-weight:600;font-size:15px;padding:12px 18px;border-radius:8px;border:1px solid transparent;cursor:pointer;text-decoration:none;transition:all 0.12s ease}
+        .wb-btn--primary{background:var(--wb-accent);color:var(--wb-surface);box-shadow:0 4px 10px rgba(224,122,47,0.12)}.wb-btn--primary:hover{background:var(--wb-accent-deep);transform:translateY(-1px)}
+        .wb-btn--secondary{background:transparent;color:var(--wb-ink);border-color:var(--wb-line)}.wb-btn--secondary:hover{border-color:var(--wb-muted);transform:translateY(-1px)}
+        .wb-btn--decline{background:transparent;color:var(--wb-danger);border-color:var(--wb-danger)}.wb-btn--decline:hover{background:var(--wb-danger);color:var(--wb-surface)}
+        .wb-btn:focus-visible{outline:3px solid rgba(197,95,24,0.18);outline-offset:2px}
+        .wb-stars{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:8px;margin:18px 0}.wb-stars label{font-size:28px;color:var(--wb-line);cursor:pointer;transition:color 0.12s ease}
+        .wb-stars input:checked ~ label,.wb-stars label:hover,.wb-stars label:hover ~ label{color:var(--wb-accent)}
+        .wb-field{width:100%;font-family:var(--wb-body);font-size:14px;padding:12px 14px;border:1px solid var(--wb-line);border-radius:8px;background:var(--wb-surface);color:var(--wb-ink);margin-bottom:12px}
+        .wb-field:focus-visible{outline:2px solid rgba(197,95,24,0.18);outline-offset:2px}
+        .wb-field-label{display:block;font-size:13px;font-weight:600;color:var(--wb-muted);margin-bottom:8px}
+        .wb-footer{color:var(--wb-muted);font-size:13px;margin-top:22px;text-align:center}
+        .text-muted{color:var(--wb-muted)}.center{text-align:center}
+        @media (max-width:640px){.wb-card{padding:28px;margin:12px}.wb-heading{font-size:20px}.wb-actions{flex-direction:column}}
+        @media (prefers-reduced-motion:reduce){.wb-btn{transition:none;transform:none}}
+    </style>
 </head>
 <body>
 
@@ -13,35 +48,120 @@
         <div class="wb-brand">Work<span>Bridge</span></div>
 
         <h1 class="wb-heading">Secure payment</h1>
-        <p class="wb-body-text" th:text="${request.serviceName}">Service name</p>
+        <p class="wb-body-text" th:text="${serviceName}">Service name</p>
 
         <div class="wb-summary">
             <div class="wb-summary__row">
                 <span class="wb-summary__label">Worker price</span>
-                <span class="wb-summary__value">&#8377; <span th:text="${request.workerPrice}">0</span></span>
+                <span class="wb-summary__value">&#8377; <span th:text="${workerPrice}">0</span></span>
             </div>
             <div class="wb-summary__row">
                 <span class="wb-summary__label">Platform charge</span>
-                <span class="wb-summary__value">&#8377; <span th:text="${request.platformCharge}">0</span></span>
+                <span class="wb-summary__value">&#8377; <span th:text="${platformCharge}">0</span></span>
             </div>
             <div class="wb-summary__row wb-summary__row--total">
                 <span class="wb-summary__label">Total</span>
-                <span class="wb-summary__value">&#8377; <span th:text="${request.finalPrice}">0</span></span>
+                <span class="wb-summary__value">&#8377; <span th:text="${finalPrice}">0</span></span>
             </div>
         </div>
 
-        <form th:action="@{/payment/pay}" method="post">
+        <p id="wb-payment-status" class="wb-body-text--fine" style="display:none;margin-bottom:12px;"></p>
 
-            <input type="hidden" name="requestId" th:value="${request.id}">
+        <!-- Hidden form submitted by the Razorpay success handler below.
+             The values are filled in by JS from Razorpay's own callback
+             response, never trusted from anywhere else. -->
+        <form id="wb-verify-form" th:action="@{/payment/verify}" method="post">
+            <input type="hidden" name="razorpay_order_id" id="wb-razorpay-order-id">
+            <input type="hidden" name="razorpay_payment_id" id="wb-razorpay-payment-id">
+            <input type="hidden" name="razorpay_signature" id="wb-razorpay-signature">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-
-            <div class="wb-actions">
-                <button type="submit" class="wb-btn wb-btn--primary">Pay now</button>
-            </div>
-
         </form>
 
+        <div class="wb-actions">
+            <button type="button" id="wb-pay-button" class="wb-btn wb-btn--primary">Pay now</button>
+        </div>
+
     </div>
+
+    <!--
+        Loaded directly from checkout.razorpay.com — Razorpay requires
+        this for PCI compliance, it cannot be self-hosted or bundled.
+        The CSP in SpringSecurity.java explicitly allows this origin.
+    -->
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script th:inline="javascript">
+        (function () {
+            var payButton = document.getElementById('wb-pay-button');
+            var statusEl = document.getElementById('wb-payment-status');
+
+            function showStatus(message) {
+                statusEl.textContent = message;
+                statusEl.style.display = 'block';
+            }
+
+            payButton.addEventListener('click', function () {
+
+                if (typeof Razorpay === 'undefined') {
+                    showStatus('Payment could not start — please disable any ad-blocker/script-blocker for this site and reload the page.');
+                    return;
+                }
+
+                payButton.disabled = true;
+
+                var options = {
+                    key: /*[[${razorpayKeyId}]]*/ '',
+                    order_id: /*[[${razorpayOrderId}]]*/ '',
+                    amount: /*[[${amountInSmallestUnit}]]*/ 0,
+                    currency: /*[[${currency}]]*/ 'INR',
+                    name: 'WorkBridge',
+                    description: /*[[${serviceName}]]*/ 'Service payment',
+                    prefill: {
+                        name: /*[[${prefillName}]]*/ '',
+                        email: /*[[${prefillEmail}]]*/ '',
+                        contact: /*[[${prefillContact}]]*/ ''
+                    },
+                    theme: {
+                        color: '#E07A2F'
+                    },
+                    handler: function (response) {
+
+                        // Server verifies the signature itself before
+                        // trusting anything here — this just forwards
+                        // Razorpay's own callback values along.
+                        document.getElementById('wb-razorpay-order-id').value = response.razorpay_order_id;
+                        document.getElementById('wb-razorpay-payment-id').value = response.razorpay_payment_id;
+                        document.getElementById('wb-razorpay-signature').value = response.razorpay_signature;
+
+                        showStatus('Payment received — verifying with WorkBridge…');
+
+                        document.getElementById('wb-verify-form').submit();
+                    },
+                    modal: {
+                        ondismiss: function () {
+                            // Popup closed without paying (or a card was
+                            // declined and the user backed out). Nothing
+                            // has changed server-side — the order stays
+                            // PAYMENT_PENDING and re-clicking "Pay now"
+                            // reopens the same order.
+                            payButton.disabled = false;
+                            showStatus('Payment was not completed. You can try again.');
+                        }
+                    }
+                };
+
+                var razorpayCheckout = new Razorpay(options);
+
+                razorpayCheckout.on('payment.failed', function (response) {
+                    payButton.disabled = false;
+                    showStatus('Payment failed: ' + (response.error && response.error.description
+                            ? response.error.description
+                            : 'please try again.'));
+                });
+
+                razorpayCheckout.open();
+            });
+        })();
+    </script>
 
 </body>
 </html>

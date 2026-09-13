@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.admin;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.admin.AdminPlatformGrowthResponse;
 import net.workBridge.WorkBridge.entity.user.User;
 import net.workBridge.WorkBridge.repository.user.UserRepository;
@@ -240,9 +242,9 @@ public class AdminPlatformGrowthAnalyticsService {
             Double value
     ) {
 
-        return Math.round(
-                value * 100.0
-        ) / 100.0;
+        return MathUtils.round2(
+                value
+        );
 
     }
 

@@ -595,6 +595,195 @@ public class ServiceRequestService {
 
 
     // ====================================================
+    // REOPEN AND RE-MATCH (after a rejected quotation)
+    // ====================================================
+
+    /*
+     * Called after a user rejects a worker's quotation. Previously
+     * QUOTATION_REJECTED was a dead end — the customer had to create
+     * a brand new request from scratch to try a different worker.
+     * This instead clears the previous worker's quote from the same
+     * request and re-runs the exact same nearby-worker matching used
+     * for a brand new request, so rejecting a price just tries the
+     * next nearest worker instead of killing the whole request.
+     *
+     * Returns false (without throwing) if the request has already
+     * moved on by the time this runs — e.g. the user re-clicked an
+     * old rejection link — since that's a normal, harmless race, not
+     * an error worth surfacing to the customer.
+     */
+    public boolean reopenAndRematch(
+            ServiceRequest request
+    ) {
+
+        if (request == null ||
+                request.getId() == null) {
+
+            return false;
+        }
+
+
+        LocalDateTime now =
+                LocalDateTime.now();
+
+
+        /*
+         * Atomic transition:
+         *
+         * QUOTATION_REJECTED
+         *         ↓
+         * PENDING
+         *
+         * Clears every field the previous worker's quote set, so
+         * this looks exactly like a freshly created request to the
+         * matching logic below.
+         */
+        Query query =
+                new Query(
+                        new Criteria()
+                                .andOperator(
+
+                                        Criteria.where("_id")
+                                                .is(
+                                                        request.getId()
+                                                ),
+
+                                        Criteria.where("status")
+                                                .is(
+                                                        ServiceRequestStatus
+                                                                .QUOTATION_REJECTED
+                                                )
+                                )
+                );
+
+
+        Update update =
+                new Update()
+                        .set(
+                                "status",
+                                ServiceRequestStatus.PENDING
+                        )
+                        .set(
+                                "acceptedWorkerId",
+                                null
+                        )
+                        .set(
+                                "workerName",
+                                null
+                        )
+                        .set(
+                                "workerPrice",
+                                null
+                        )
+                        .set(
+                                "platformCharge",
+                                null
+                        )
+                        .set(
+                                "finalPrice",
+                                null
+                        )
+                        .set(
+                                "acceptedAt",
+                                null
+                        )
+                        .set(
+                                "paymentId",
+                                null
+                        )
+                        .set(
+                                "orderId",
+                                null
+                        )
+                        .set(
+                                "razorpayPaymentId",
+                                null
+                        )
+                        .set(
+                                "razorpaySignature",
+                                null
+                        )
+                        .set(
+                                "paymentStatus",
+                                null
+                        )
+                        .set(
+                                "updatedAt",
+                                now
+                        );
+
+
+        ServiceRequest reopenedRequest =
+                mongoTemplate.findAndModify(
+                        query,
+                        update,
+                        FindAndModifyOptions
+                                .options()
+                                .returnNew(true),
+                        ServiceRequest.class
+                );
+
+
+        if (reopenedRequest == null) {
+
+            return false;
+        }
+
+
+        /*
+         * Re-create the user's active-request lock so they stay
+         * locked to this one request (same invariant a brand new
+         * request creates) rather than being free to open a second,
+         * unrelated request while this one is being re-matched.
+         * rejectQuotation() deletes the lock right before calling
+         * this, so this is filling the same gap straight back in —
+         * but defensively, in case some other operation raced in a
+         * lock for this user in between.
+         */
+        try {
+
+            UserActiveRequestLock lock =
+                    new UserActiveRequestLock();
+
+            lock.setUserName(
+                    reopenedRequest.getUserName()
+            );
+
+            lock.setServiceRequestId(
+                    reopenedRequest.getId()
+            );
+
+            lock.setCreatedAt(
+                    now
+            );
+
+            userActiveRequestLockRepository.save(
+                    lock
+            );
+
+        } catch (DuplicateKeyException exception) {
+
+            log.warn(
+                    "Active request lock already existed while re-matching requestId={}, userName={}",
+                    reopenedRequest.getId(),
+                    reopenedRequest.getUserName()
+            );
+        }
+
+
+        log.info(
+                "Service request {} reopened and re-matched after a rejected quotation",
+                reopenedRequest.getId()
+        );
+
+
+        return sendServiceRequestToNearestWorker(
+                reopenedRequest
+        );
+    }
+
+
+    // ====================================================
     // CANCEL REQUEST
     // ====================================================
 

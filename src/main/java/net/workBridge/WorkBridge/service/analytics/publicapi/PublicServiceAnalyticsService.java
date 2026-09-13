@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.publicapi;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.publicapi.ServiceAnalyticsResponse;
 import net.workBridge.WorkBridge.dto.analytics.publicapi.ServiceTrendResponse;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
@@ -340,14 +342,10 @@ public class PublicServiceAnalyticsService {
 
             dto.setAveragePrice(
 
-                    Math.round(
-
-                            (totalPrice.get(serviceName)
+                    MathUtils.round2(
+                (totalPrice.get(serviceName)
                                     / totalCount.get(serviceName))
-
-                                    * 100.0
-
-                    ) / 100.0
+        )
 
             );
 
@@ -443,14 +441,10 @@ public class PublicServiceAnalyticsService {
 
             dto.setAverageCompletionHours(
 
-                    Math.round(
-
-                            (totalHours.get(serviceName)
+                    MathUtils.round2(
+                (totalHours.get(serviceName)
                                     / totalCompleted.get(serviceName))
-
-                                    * 100.0
-
-                    ) / 100.0
+        )
 
             );
 

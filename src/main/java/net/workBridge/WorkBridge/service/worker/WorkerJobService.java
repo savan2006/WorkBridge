@@ -15,6 +15,7 @@ import net.workBridge.WorkBridge.service.notification.sms.SmsService;
 import lombok.extern.slf4j.Slf4j;
 import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -36,10 +37,19 @@ public class WorkerJobService {
      * Long enough that a worker fumbling with their phone at the
      * customer's door doesn't get locked out, short enough that a
      * code intercepted or guessed later can't still be used.
+     *
+     * Configurable via workbridge.otp.validity-minutes /
+     * workbridge.otp.max-attempts (WORKBRIDGE_OTP_VALIDITY_MINUTES /
+     * WORKBRIDGE_OTP_MAX_ATTEMPTS) — these used to be hardcoded
+     * constants that two documented-but-dead env vars had zero
+     * effect on. Defaults here match the previous hardcoded values
+     * exactly.
      */
-    private static final int OTP_VALID_MINUTES = 10;
+    @Value("${workbridge.otp.validity-minutes:10}")
+    private int otpValidMinutes;
 
-    private static final int MAX_OTP_ATTEMPTS = 3;
+    @Value("${workbridge.otp.max-attempts:3}")
+    private int maxOtpAttempts;
 
     private static final int OTP_RESEND_SECONDS = 60;
 
@@ -204,7 +214,7 @@ public class WorkerJobService {
 
         request.setWorkStartOtpHash(otpHash);
         request.setOtpSentAt(now);
-        request.setOtpExpiryAt(now.plusMinutes(OTP_VALID_MINUTES));
+        request.setOtpExpiryAt(now.plusMinutes(otpValidMinutes));
         request.setOtpAttempts(0);
         request.setOtpVerifiedAt(null);
         request.setStatus(ServiceRequestStatus.OTP_SENT);
@@ -236,7 +246,7 @@ public class WorkerJobService {
                         user.getPhoneNumber(),
                         "WorkBridge: your OTP to start the work is "
                                 + otp + ". Valid for "
-                                + OTP_VALID_MINUTES + " minutes."
+                                + otpValidMinutes + " minutes."
                 );
             }
 
@@ -404,7 +414,7 @@ public class WorkerJobService {
 
         int attempts = request.getOtpAttempts() == null ? 0 : request.getOtpAttempts();
 
-        if (attempts >= MAX_OTP_ATTEMPTS) {
+        if (attempts >= maxOtpAttempts) {
 
             clearExpiredOtp(request);
 
@@ -435,7 +445,7 @@ public class WorkerJobService {
             request.setOtpAttempts(attempts);
             request.setUpdatedAt(LocalDateTime.now());
 
-            if (attempts >= MAX_OTP_ATTEMPTS) {
+            if (attempts >= maxOtpAttempts) {
 
                 log.warn(
                         "Arrival OTP locked out after {} failed attempts: requestId={}, workerUserName={}",
@@ -457,7 +467,7 @@ public class WorkerJobService {
 
             serviceRequestRepository.save(request);
 
-            int remainingAttempts = MAX_OTP_ATTEMPTS - attempts;
+            int remainingAttempts = maxOtpAttempts - attempts;
 
             return response(
                     HttpStatus.BAD_REQUEST,

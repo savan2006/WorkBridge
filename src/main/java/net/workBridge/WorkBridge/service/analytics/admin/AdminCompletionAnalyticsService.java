@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.admin;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.admin.AdminCompletionAnalyticsResponse;
 import net.workBridge.WorkBridge.entity.request.enums.ServiceRequestStatus;
 import net.workBridge.WorkBridge.repository.request.ServiceRequestRepository;
@@ -115,9 +117,9 @@ public class AdminCompletionAnalyticsService {
 
     private Double round(Double value) {
 
-        return Math.round(
-                value * 100.0
-        ) / 100.0;
+        return MathUtils.round2(
+                value
+        );
 
     }
 

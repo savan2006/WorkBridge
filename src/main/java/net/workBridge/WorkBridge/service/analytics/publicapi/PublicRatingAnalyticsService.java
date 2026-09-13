@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.publicapi;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.dto.analytics.publicapi.RatingAnalyticsResponse;
 import net.workBridge.WorkBridge.dto.analytics.publicapi.RatingDistributionResponse;
 import net.workBridge.WorkBridge.entity.rating.Rating;
@@ -70,7 +72,9 @@ public class PublicRatingAnalyticsService {
                 totalRating / totalRatings;
 
         response.setAverageRating(
-                Math.round(average * 100.0) / 100.0
+                MathUtils.round2(
+                average
+        )
         );
 
         return response;
@@ -158,7 +162,9 @@ public class PublicRatingAnalyticsService {
                                 / totalRatings;
 
                 dto.setPercentage(
-                        Math.round(percentage * 100.0) / 100.0
+                        MathUtils.round2(
+                percentage
+        )
                 );
 
             }

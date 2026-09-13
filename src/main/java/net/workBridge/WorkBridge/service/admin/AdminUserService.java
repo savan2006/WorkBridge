@@ -5,6 +5,7 @@ import net.workBridge.WorkBridge.dto.admin.AdminUserResponse;
 import net.workBridge.WorkBridge.mapper.admin.AdminUserMapper;
 import net.workBridge.WorkBridge.entity.user.User;
 import net.workBridge.WorkBridge.repository.user.UserRepository;
+import net.workBridge.WorkBridge.security.AccountSecurityService;
 import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,9 @@ public class AdminUserService {
 
     @Autowired
     private AuditLogService auditLogService;
+
+    @Autowired
+    private AccountSecurityService accountSecurityService;
 
 
     // ====================================================
@@ -169,6 +173,19 @@ public class AdminUserService {
 
         userRepository.save(
                 user
+        );
+
+
+        /*
+         * Same full account-lockout path used by a worker's own
+         * self-deactivation (WorkerService.deleteUserByUsername) —
+         * kills active browser sessions, refresh tokens, and access
+         * tokens issued before now. An admin deactivating an account
+         * is often urgent (fraud/abuse), so it shouldn't be a weaker
+         * lockout than a user doing it to their own account.
+         */
+        accountSecurityService.invalidateAccount(
+                user.getUserName()
         );
 
 

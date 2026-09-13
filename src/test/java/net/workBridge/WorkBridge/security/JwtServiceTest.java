@@ -44,7 +44,7 @@ class JwtServiceTest {
     @BeforeEach
     void setUp() {
 
-        when(
+        lenient().when(
                 redisTemplate
                         .opsForValue()
         ).thenReturn(
@@ -52,7 +52,7 @@ class JwtServiceTest {
         );
 
 
-        when(
+        lenient().when(
                 jwtProperties
                         .getIssuer()
         ).thenReturn(
@@ -60,7 +60,7 @@ class JwtServiceTest {
         );
 
 
-        when(
+        lenient().when(
                 jwtProperties
                         .getAccessTokenMinutes()
         ).thenReturn(
@@ -68,7 +68,7 @@ class JwtServiceTest {
         );
 
 
-        when(
+        lenient().when(
                 jwtProperties
                         .getRefreshTokenDays()
         ).thenReturn(

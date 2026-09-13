@@ -6,6 +6,7 @@ import net.workBridge.WorkBridge.entity.request.ServiceRequest;
 import net.workBridge.WorkBridge.service.notification.sms.SmsService;
 import net.workBridge.WorkBridge.entity.user.User;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -27,6 +28,9 @@ public class UserNotificationDispatcher {
 
     @Autowired
     private ServerToUserMail serverToUserMail;
+
+    @Value("${app.base-url:http://localhost:8080}")
+    private String baseUrl;
 
 
     @Async("notificationExecutor")
@@ -150,6 +154,87 @@ public class UserNotificationDispatcher {
 
             log.error(
                     "Failed to send quotation email, requestId={}",
+                    request.getId(),
+                    exception
+            );
+        }
+    }
+
+
+    /*
+     * Sent when RequestExpirationService auto-escalates a request to
+     * DISPUTE because neither "confirm" nor "reject" was clicked
+     * within the response window. This is the honest alternative to
+     * silently auto-charging the customer: there's no payment method
+     * on file to charge without their action, so this just makes
+     * sure they know the clock ran out and an admin is now involved
+     * rather than the request just quietly vanishing from their view.
+     */
+    @Async("notificationExecutor")
+    public void notifyDisputeOpened(
+            User user,
+            ServiceRequest request
+    ) {
+
+        try {
+
+            if (user != null && user.getPhoneNumber() != null) {
+
+                smsService.sendSms(
+                        user.getPhoneNumber(),
+                        "WorkBridge: we didn't hear back on whether "
+                                + "your recent service was completed, "
+                                + "so it's been flagged for our team "
+                                + "to review. We'll be in touch."
+                );
+            }
+
+        } catch (Exception exception) {
+
+            log.error(
+                    "Failed to notify user of dispute escalation, requestId={}",
+                    request.getId(),
+                    exception
+            );
+        }
+    }
+
+
+    /*
+     * Sent when an admin resolves a dispute by deciding the customer
+     * does owe payment, sending the request back to PAYMENT_PENDING.
+     * This re-uses the exact same real /payment/checkout flow as a
+     * normal completion — nothing about payment is fabricated here,
+     * the customer still has to actually pay through Razorpay.
+     */
+    @Async("notificationExecutor")
+    public void notifyPaymentRequiredAfterDispute(
+            User user,
+            ServiceRequest request
+    ) {
+
+        try {
+
+            if (user != null && user.getPhoneNumber() != null) {
+
+                String paymentLink =
+                        baseUrl
+                                + "/payment/checkout?requestId="
+                                + request.getId()
+                                        .toHexString();
+
+                smsService.sendSms(
+                        user.getPhoneNumber(),
+                        "WorkBridge: after review, payment for your "
+                                + "recent service is due. Pay here: "
+                                + paymentLink
+                );
+            }
+
+        } catch (Exception exception) {
+
+            log.error(
+                    "Failed to notify user of payment required after dispute, requestId={}",
                     request.getId(),
                     exception
             );

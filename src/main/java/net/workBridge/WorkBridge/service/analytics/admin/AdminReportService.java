@@ -1,5 +1,7 @@
 package net.workBridge.WorkBridge.service.analytics.admin;
 
+import net.workBridge.WorkBridge.util.MathUtils;
+
 import net.workBridge.WorkBridge.entity.rating.Rating;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
 import net.workBridge.WorkBridge.entity.user.User;
@@ -556,9 +558,9 @@ public class AdminReportService {
                     .append(pending)
                     .append(",")
                     .append(
-                            Math.round(
-                                    averagePrice * 100
-                            ) / 100.0
+                            MathUtils.round2(
+                averagePrice
+        )
                     )
                     .append("\n");
 

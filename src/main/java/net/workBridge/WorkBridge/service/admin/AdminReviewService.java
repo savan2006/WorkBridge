@@ -235,9 +235,9 @@ public class AdminReviewService {
             return 0.0;
         }
 
-        return Math.round(
-                (total / count) * 100.0
-        ) / 100.0;
+        return net.workBridge.WorkBridge.util.MathUtils.round2(
+                total / count
+        );
     }
 
 
