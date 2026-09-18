@@ -16,25 +16,12 @@ public class Admin {
     @Id
     private ObjectId id;
 
-
-    @Indexed(name = "admin_userName_unique_sparse", unique = true, sparse = true)
+    @Indexed(name = "admin_userName", unique = true, sparse = true)
     private String userName;
 
-
-    /*
-     * Password can be accepted from a request body when the
-     * existing admin update endpoint needs it.
-     *
-     * WRITE_ONLY prevents the password from ever being
-     * serialized into JSON responses.
-     */
+    // if we use this property then we can only add or update the password but we cannot read it from the database
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
-
-    /*
-     * true  = admin can login
-     * false = admin is disabled
-     */
     private boolean active = true;
 }
