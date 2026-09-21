@@ -14,9 +14,9 @@ import java.time.LocalDateTime;
 @Data
 @NoArgsConstructor
 @Document(collection = "AuditLog")
-@CompoundIndexes({
+@CompoundIndexes({ // this is used when we need to add two or more indexes on the same collection
 
-        @CompoundIndex(
+        @CompoundIndex(  // here 1 is for ascending order and -1 is for descending order
                 name = "audit_actor_created_idx",
                 def = "{'actorUsername': 1, 'createdAt': -1}"
         ),
@@ -34,31 +34,24 @@ import java.time.LocalDateTime;
 })
 public class AuditLog {
 
+    // here priority of index is createdAt field
     @Id
     private ObjectId id;
-
 
     @Indexed
     private String actorUsername;
 
-
     private String actorRole;
-
 
     private String action;
 
-
     private String entityType;
-
 
     private String entityId;
 
-
     private String description;
 
-
     private String ipAddress;
-
 
     @Indexed
     private LocalDateTime createdAt;

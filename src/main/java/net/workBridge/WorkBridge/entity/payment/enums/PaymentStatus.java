@@ -1,50 +1,34 @@
 package net.workBridge.WorkBridge.entity.payment.enums;
 
-/**
- * Enumeration of payment statuses in the WorkBridge payment lifecycle.
- */
 public enum PaymentStatus {
-    
-    /**
-     * Payment record created but no payment initiated yet.
-     */
+
+    // Payment record is created but payment has not started
     CREATED("created"),
-    
-    /**
-     * Razorpay order has been created, awaiting payment.
-     */
+
+    // Razorpay order is created and waiting for payment
     ORDER_CREATED("order_created"),
-    
-    /**
-     * Payment authorized by gateway but not yet captured.
-     */
+
+    // Payment is authorized but not captured yet
     AUTHORIZED("authorized"),
-    
-    /**
-     * Payment successfully captured and funds received.
-     */
+
+    // Payment is successfully captured
     CAPTURED("captured"),
-    
-    /**
-     * Payment failed or rejected.
-     */
+
+    // Payment failed or was rejected
     FAILED("failed"),
-    
-    /**
-     * Payment was refunded.
-     */
+
     REFUNDED("refunded");
-    
+
     private final String value;
-    
+
     PaymentStatus(String value) {
         this.value = value;
     }
-    
+
     public String getValue() {
         return value;
     }
-    
+
     public static PaymentStatus fromString(String value) {
         if (value == null) {
             return null;

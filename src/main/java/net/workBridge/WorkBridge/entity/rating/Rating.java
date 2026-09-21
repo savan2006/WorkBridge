@@ -11,7 +11,6 @@ import java.time.LocalDateTime;
 @Data
 @Document(collection = "Rating")
 public class Rating {
-
     @Id
     private ObjectId id;
 

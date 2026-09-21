@@ -1,7 +1,6 @@
 package net.workBridge.WorkBridge.entity.request.enums;
 
 public enum ServiceRequestStatus {
-
     PENDING,
 
     ACCEPTED,

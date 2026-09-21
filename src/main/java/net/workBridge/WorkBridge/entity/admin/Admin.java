@@ -16,7 +16,7 @@ public class Admin {
     @Id
     private ObjectId id;
 
-    @Indexed(name = "admin_userName", unique = true, sparse = true)
+    @Indexed(name = "admin_userName_unique_sparse", unique = true, sparse = true)
     private String userName;
 
     // if we use this property then we can only add or update the password but we cannot read it from the database

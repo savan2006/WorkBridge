@@ -14,13 +14,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-/*
- * The compound index below backs findAvailableVerifiedWorkers() in
- * WorkerService — the exact filter shape of that query, in the same
- * field order. This is called every time a service request is
- * created (the hottest path in the app), and without this index
- * MongoDB has to scan every worker document on every single call.
- */
+
 @Document(collection = "worker")
 @CompoundIndexes({
         @CompoundIndex(
@@ -35,145 +29,78 @@ public class Worker {
     @Id
     private ObjectId id;
 
-
-    // ====================================================
-    // LOGIN INFORMATION
-    // ====================================================
-
     @Indexed(name = "worker_userName_unique_sparse", unique = true, sparse = true)
     private String userName;
 
-
-    /*
-     * Password may be accepted from request JSON where the
-     * existing application requires it.
-     *
-     * WRITE_ONLY prevents Jackson from returning the password
-     * in API responses.
-     */
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
-
-    // Backs findByEmail(), used by the password reset flow.
     @Indexed
     private String email;
 
-
     private String phoneNumber;
-
 
     private String gender;
 
-
-    // ====================================================
-    // PROFESSIONAL INFORMATION
-    // ====================================================
+    // Professional information
 
     private String profession;
 
-
     private Integer experience;
-
 
     private String description;
 
-
-    // ====================================================
-    // ADDRESS
-    // ====================================================
+    // Address
 
     private String houseNumber;
 
-
     private String street;
-
 
     private String areaName;
 
-
     private String city;
-
 
     private String state;
 
-
     private Integer pincode;
-
 
     private String country;
 
 
-    // ====================================================
-    // LOCATION
-    // ====================================================
 
     private Double latitude;
-
 
     private Double longitude;
 
 
-    // ====================================================
-    // WORKER STATUS
-    // ====================================================
-
-    /*
-     * active:
-     * true  = account can be used
-     * false = account has been disabled
-     */
+    // true = account can be used
+    // false = account is disabled
     private boolean active = true;
 
-
-    /*
-     * verified:
-     * true  = admin verified worker
-     * false = not verified
-     */
+    // true = verified by admin
+    // false = not verified
     private boolean verified = false;
 
-
-    /*
-     * available:
-     * true  = worker can receive new jobs
-     * false = worker is currently busy
-     */
+    // true = can receive new jobs
+    // false = currently unavailable
     private boolean available = false;
 
 
-    // ====================================================
-    // RATING / JOB STATISTICS
-    // ====================================================
 
     private Integer completedJobs = 0;
 
-
     private Double averageRating = 0.0;
-
 
     private Integer totalReviews = 0;
 
 
-    // ====================================================
-    // PORTFOLIO
-    // ====================================================
+    // images for portfolio of the worker, can be used to showcase previous work
 
-    private List<String> portfolioImages =
-            new ArrayList<>();
+    private List<String> portfolioImages = new ArrayList<>();
 
-
-    // ====================================================
-    // TIMESTAMPS
-    // ====================================================
-
-    /*
-     * Indexed for the same reason as User.createdAt - backs the
-     * admin worker-growth-analytics count() queries.
-     */
+    // Used for admin worker-growth analytics
     @Indexed
     private LocalDateTime createdAt;
-
 
     private LocalDateTime updatedAt;
 }
