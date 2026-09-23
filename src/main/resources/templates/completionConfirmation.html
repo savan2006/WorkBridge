@@ -42,43 +42,41 @@
 </head>
 <body>
 
-    <div class="wb-card">
+<div class="wb-card">
 
-        <div class="wb-brand">Work<span>Bridge</span></div>
+    <div class="wb-brand">Work<span>Bridge</span></div>
 
-        <h1 class="wb-heading">Confirm service completion</h1>
-        <p class="wb-body-text">Your worker has marked this service as completed. Please confirm whether the work was actually done.</p>
+    <h1 class="wb-heading">Confirm service completion</h1>
+    <p class="wb-body-text">Your worker has marked this service as completed. Please confirm whether the work was actually done.</p>
 
-        <div class="wb-summary">
-            <div class="wb-summary__row">
-                <span class="wb-summary__label">Service</span>
-                <span class="wb-summary__value" th:text="${serviceName}">Service</span>
-            </div>
-            <div class="wb-summary__row">
-                <span class="wb-summary__label">Description</span>
-                <span class="wb-summary__value" th:text="${description}">Description</span>
-            </div>
+    <div class="wb-summary">
+        <div class="wb-summary__row">
+            <span class="wb-summary__label">Service</span>
+            <span class="wb-summary__value" th:text="${serviceName}">Service</span>
         </div>
-
-        <p class="wb-body-text wb-body-text--fine">Your response is recorded by WorkBridge. Only confirm completion if you've verified the work yourself.</p>
-
-        <div class="wb-actions">
-
-            <form th:action="@{/completion/yes}" method="post" class="wb-actions__form">
-                <input type="hidden" name="token" th:value="${token}">
-                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                <button type="submit" class="wb-btn wb-btn--primary">Yes, it's complete</button>
-            </form>
-
-            <form th:action="@{/completion/no}" method="post" class="wb-actions__form">
-                <input type="hidden" name="token" th:value="${token}">
-                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                <button type="submit" class="wb-btn wb-btn--decline">No, not complete</button>
-            </form>
-
+        <div class="wb-summary__row">
+            <span class="wb-summary__label">Description</span>
+            <span class="wb-summary__value" th:text="${description}">Description</span>
         </div>
+    </div>
+
+    <p class="wb-body-text wb-body-text--fine">Your response is recorded by WorkBridge. Only confirm completion if you've verified the work yourself.</p>
+
+    <div class="wb-actions">
+
+        <form th:action="@{/completion/yes}" method="post" class="wb-actions__form">
+            <input type="hidden" name="token" th:value="${token}">
+            <button type="submit" class="wb-btn wb-btn--primary">Yes, it's complete</button>
+        </form>
+
+        <form th:action="@{/completion/no}" method="post" class="wb-actions__form">
+            <input type="hidden" name="token" th:value="${token}">
+            <button type="submit" class="wb-btn wb-btn--decline">No, not complete</button>
+        </form>
 
     </div>
+
+</div>
 
 </body>
 </html>

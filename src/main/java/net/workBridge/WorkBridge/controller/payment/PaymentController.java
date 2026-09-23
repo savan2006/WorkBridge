@@ -17,7 +17,7 @@ public class PaymentController {
 
 
     // ====================================================
-    // SHOW CHECKOUT (creates/reuses the Razorpay order)
+    // SHOW CHECKOUT (creates/reuses the dummy payment order)
     // ====================================================
 
     /*
@@ -26,8 +26,8 @@ public class PaymentController {
      * (POST /completion/yes -> redirect:/payment/checkout?...) rather
      * than rendering the payment view directly, so refreshing this
      * page never re-submits the completion confirmation, and reusing
-     * this same link later (e.g. after closing the Razorpay popup)
-     * just reuses the existing order instead of erroring out.
+     * this same link later (e.g. after navigating away from the dummy
+     * card form) just reuses the existing order instead of erroring out.
      */
     @GetMapping("/checkout")
     public String checkout(
@@ -50,15 +50,18 @@ public class PaymentController {
 
 
     // ====================================================
-    // VERIFY PAYMENT (Razorpay checkout.js success handler
-    // posts here with the payment/order id + signature)
+    // VERIFY PAYMENT (dummy checkout form posts card details
+    // here; there is no real gateway behind this)
     // ====================================================
 
     @PostMapping("/verify")
     public String verify(
-            @RequestParam("razorpay_order_id") String razorpayOrderId,
-            @RequestParam("razorpay_payment_id") String razorpayPaymentId,
-            @RequestParam("razorpay_signature") String razorpaySignature,
+            @RequestParam("orderId") String orderId,
+            @RequestParam("cardHolderName") String cardHolderName,
+            @RequestParam("cardNumber") String cardNumber,
+            @RequestParam("expiryMonth") String expiryMonth,
+            @RequestParam("expiryYear") String expiryYear,
+            @RequestParam("cvv") String cvv,
             Model model
     ) {
 
@@ -69,9 +72,12 @@ public class PaymentController {
         }
 
         return paymentService.verifyPayment(
-                razorpayOrderId,
-                razorpayPaymentId,
-                razorpaySignature,
+                orderId,
+                cardHolderName,
+                cardNumber,
+                expiryMonth,
+                expiryYear,
+                cvv,
                 userName,
                 model
         );

@@ -390,7 +390,7 @@ public class CompletionService {
         /*
          * Redirect (not a direct view render) into
          * PaymentController#checkout, which creates the actual
-         * Razorpay order before showing the payment page. This is a
+         * dummy payment order before showing the payment page. This is a
          * POST-redirect-GET: refreshing this confirmation page never
          * re-triggers completion logic, and landing back on
          * /payment/checkout is safe to repeat (it reuses the existing

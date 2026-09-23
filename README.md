@@ -7,7 +7,7 @@ WorkBridge is a Spring Boot service marketplace application for connecting users
 - JWT-based authentication and refresh flow
 - Service request creation and processing
 - Quotation approval and rejection flows
-- Payment integration with Razorpay
+- Dummy payment checkout flow (no real payment gateway)
 - Rating and review flow
 - Admin dashboards and operational monitoring
 - Email/SMS notifications
@@ -39,7 +39,7 @@ WorkBridge is a Spring Boot service marketplace application for connecting users
 - Maven Wrapper included (`./mvnw`)
 - MongoDB running locally or via Docker
 - Redis running locally or via Docker
-- Optional: Razorpay, Twilio, Geoapify, SMTP credentials for full feature parity
+- Optional: Twilio, Geoapify, SMTP credentials for full feature parity
 
 ## Setup
 1. Copy `.env.example` to `.env` and fill in real values.
@@ -63,9 +63,6 @@ The project includes safe local defaults for development, but production should 
 - `WORKBRIDGE_JWT_SECRET`
 - `WORKBRIDGE_ALLOWED_ORIGINS`
 - `APP_BASE_URL` — used to build every emailed link (password reset, worker-accept, quotation-accept, completion-confirm, payment). Fails to start under the `prod` profile if unset; do not leave it pointing at localhost in production.
-- `RAZORPAY_KEY_ID`
-- `RAZORPAY_KEY_SECRET`
-- `RAZORPAY_WEBHOOK_SECRET`
 - `WORKBRIDGE_MAIL_USERNAME`
 - `WORKBRIDGE_MAIL_PASSWORD`
 - `GEOAPIFY_API_KEY`

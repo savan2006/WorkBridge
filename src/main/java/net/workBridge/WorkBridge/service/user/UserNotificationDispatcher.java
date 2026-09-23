@@ -205,7 +205,7 @@ public class UserNotificationDispatcher {
      * does owe payment, sending the request back to PAYMENT_PENDING.
      * This re-uses the exact same real /payment/checkout flow as a
      * normal completion — nothing about payment is fabricated here,
-     * the customer still has to actually pay through Razorpay.
+     * the customer still has to go through the (dummy) checkout form.
      */
     @Async("notificationExecutor")
     public void notifyPaymentRequiredAfterDispute(
@@ -221,7 +221,7 @@ public class UserNotificationDispatcher {
                         baseUrl
                                 + "/payment/checkout?requestId="
                                 + request.getId()
-                                        .toHexString();
+                                .toHexString();
 
                 smsService.sendSms(
                         user.getPhoneNumber(),

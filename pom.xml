@@ -87,12 +87,13 @@
 
 
         <!-- ================================================== -->
-        <!-- SESSION + REDIS                                     -->
+        <!-- REDIS (token revocation / rate limiting - no HTTP   -->
+        <!-- session store; auth is stateless JWT only)          -->
         <!-- ================================================== -->
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-session-data-redis</artifactId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
 
@@ -113,17 +114,6 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
-        </dependency>
-
-
-        <!-- ================================================== -->
-        <!-- RAZORPAY                                            -->
-        <!-- ================================================== -->
-
-        <dependency>
-            <groupId>com.razorpay</groupId>
-            <artifactId>razorpay-java</artifactId>
-            <version>1.4.10</version>
         </dependency>
 
 

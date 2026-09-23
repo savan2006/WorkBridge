@@ -4,19 +4,17 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import net.workBridge.WorkBridge.dto.payment.PaymentOrderResponse;
 import net.workBridge.WorkBridge.dto.payment.PaymentVerificationResponse;
-import net.workBridge.WorkBridge.dto.payment.RazorpayPaymentVerificationRequest;
+import net.workBridge.WorkBridge.dto.payment.DummyPaymentVerificationRequest;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
 import net.workBridge.WorkBridge.entity.request.enums.ServiceRequestStatus;
-import net.workBridge.WorkBridge.service.payment.RazorpayOrderCreationService;
-import net.workBridge.WorkBridge.service.payment.RazorpayPaymentService;
-import net.workBridge.WorkBridge.service.payment.RazorpayPaymentVerificationService;
+import net.workBridge.WorkBridge.service.payment.DummyPaymentOrderService;
+import net.workBridge.WorkBridge.service.payment.DummyPaymentVerificationService;
 import net.workBridge.WorkBridge.repository.request.ServiceRequestRepository;
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-import net.workBridge.WorkBridge.entity.payment.Payment;
 
 @RestController
 @RequestMapping("/api/v1/payments")
@@ -26,21 +24,17 @@ public class ApiPaymentController {
     private final ServiceRequestRepository
             serviceRequestRepository;
 
-    private final RazorpayOrderCreationService
+    private final DummyPaymentOrderService
             orderCreationService;
 
-    private final RazorpayPaymentVerificationService
-            verificationService;
-
-    private final RazorpayPaymentService
-            razorpayPaymentService;
+    private final DummyPaymentVerificationService
+            dummyPaymentVerificationService;
 
 
     public ApiPaymentController(
             ServiceRequestRepository serviceRequestRepository,
-            RazorpayOrderCreationService orderCreationService,
-            RazorpayPaymentVerificationService verificationService,
-            RazorpayPaymentService razorpayPaymentService
+            DummyPaymentOrderService orderCreationService,
+            DummyPaymentVerificationService dummyPaymentVerificationService
     ) {
         this.serviceRequestRepository =
                 serviceRequestRepository;
@@ -48,11 +42,8 @@ public class ApiPaymentController {
         this.orderCreationService =
                 orderCreationService;
 
-        this.verificationService =
-                verificationService;
-
-        this.razorpayPaymentService =
-                razorpayPaymentService;
+        this.dummyPaymentVerificationService =
+                dummyPaymentVerificationService;
     }
 
 
@@ -122,7 +113,7 @@ public class ApiPaymentController {
 
         try {
 
-            RazorpayOrderCreationService
+            DummyPaymentOrderService
                     .OrderCreationResult result =
                     orderCreationService.createOrder(
                             objectId,
@@ -144,7 +135,6 @@ public class ApiPaymentController {
                             200,
                             "Payment order created successfully.",
                             result.orderId(),
-                            orderCreationService.getKeyId(),
                             result.amount(),
                             result.currency(),
                             result.requestId()
@@ -214,14 +204,15 @@ public class ApiPaymentController {
 
 
     // ====================================================
-    // VERIFY AND COMPLETE PAYMENT
+    // VERIFY AND COMPLETE PAYMENT (dummy card details; there
+    // is no real gateway behind this)
     // ====================================================
 
     @PostMapping("/verify")
     public ResponseEntity<PaymentVerificationResponse>
     verifyPayment(
             @Valid @RequestBody
-            RazorpayPaymentVerificationRequest paymentRequest,
+            DummyPaymentVerificationRequest paymentRequest,
             Authentication authentication
     ) {
 
@@ -245,9 +236,9 @@ public class ApiPaymentController {
                 authentication.getName();
 
 
-        if (paymentRequest.getRazorpayOrderId() == null ||
+        if (paymentRequest.getOrderId() == null ||
                 paymentRequest
-                        .getRazorpayOrderId()
+                        .getOrderId()
                         .isBlank()) {
 
             return ResponseEntity
@@ -255,15 +246,15 @@ public class ApiPaymentController {
                     .body(
                             paymentError(
                                     400,
-                                    "Razorpay order ID is required."
+                                    "Order ID is required."
                             )
                     );
         }
 
 
-        String razorpayOrderId =
+        String orderId =
                 paymentRequest
-                        .getRazorpayOrderId()
+                        .getOrderId()
                         .trim();
 
 
@@ -274,7 +265,7 @@ public class ApiPaymentController {
         ServiceRequest request =
                 serviceRequestRepository
                         .findByOrderIdAndUserName(
-                                razorpayOrderId,
+                                orderId,
                                 userName
                         )
                         .orElse(null);
@@ -300,13 +291,7 @@ public class ApiPaymentController {
         // ------------------------------------------------
 
         if (request.getStatus()
-                == ServiceRequestStatus.COMPLETED &&
-                paymentRequest.getRazorpayPaymentId() != null &&
-                paymentRequest
-                        .getRazorpayPaymentId()
-                        .equals(
-                                request.getRazorpayPaymentId()
-                        )) {
+                == ServiceRequestStatus.COMPLETED) {
 
             return ResponseEntity.ok(
                     new PaymentVerificationResponse(
@@ -358,7 +343,7 @@ public class ApiPaymentController {
 
         if (!request.getOrderId()
                 .equals(
-                        razorpayOrderId
+                        orderId
                 )) {
 
             return ResponseEntity
@@ -373,57 +358,17 @@ public class ApiPaymentController {
 
 
         // ------------------------------------------------
-        // Verify signature first
-        // ------------------------------------------------
-
-        boolean signatureValid =
-                verificationService
-                        .verifyPaymentSignature(
-                                request.getOrderId(),
-                                paymentRequest
-                                        .getRazorpayPaymentId(),
-                                paymentRequest
-                                        .getRazorpaySignature()
-                        );
-
-
-        if (!signatureValid) {
-
-            log.warn(
-                    "Payment verify rejected at API boundary (signature invalid): "
-                            + "userName={}, requestId={}, orderId={}",
-                    userName,
-                    request.getId(),
-                    razorpayOrderId
-            );
-
-            return ResponseEntity
-                    .status(
-                            HttpStatus.BAD_REQUEST
-                    )
-                    .body(
-                            paymentError(
-                                    400,
-                                    "Payment verification failed."
-                            )
-                    );
-        }
-
-
-        // ------------------------------------------------
-        // Verify payment + complete
+        // Complete the (dummy) payment
         // ------------------------------------------------
 
         try {
 
-            RazorpayPaymentService.PaymentResult result =
-                    razorpayPaymentService
-                            .verifyAndComplete(
+            DummyPaymentVerificationService.PaymentResult result =
+                    dummyPaymentVerificationService
+                            .completePayment(
                                     request,
                                     paymentRequest
-                                            .getRazorpayPaymentId(),
-                                    paymentRequest
-                                            .getRazorpaySignature()
+                                            .getCardNumber()
                             );
 
 
@@ -436,19 +381,6 @@ public class ApiPaymentController {
                             result.orderId()
                     )
             );
-
-        } catch (SecurityException exception) {
-
-            return ResponseEntity
-                    .status(
-                            HttpStatus.BAD_REQUEST
-                    )
-                    .body(
-                            paymentError(
-                                    400,
-                                    "Payment verification failed."
-                            )
-                    );
 
         } catch (IllegalStateException exception) {
 
@@ -480,7 +412,7 @@ public class ApiPaymentController {
                     "Unexpected error verifying payment: userName={}, requestId={}, orderId={}",
                     userName,
                     request.getId(),
-                    razorpayOrderId,
+                    orderId,
                     exception
             );
 
@@ -511,7 +443,6 @@ public class ApiPaymentController {
                 false,
                 status,
                 message,
-                null,
                 null,
                 0,
                 null,

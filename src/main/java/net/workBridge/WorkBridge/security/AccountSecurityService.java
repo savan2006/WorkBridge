@@ -1,17 +1,11 @@
 package net.workBridge.WorkBridge.security;
 
-import org.springframework.session.FindByIndexNameSessionRepository;
-import org.springframework.session.Session;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.Map;
 
 @Service
 public class AccountSecurityService {
-
-    private final FindByIndexNameSessionRepository<? extends Session>
-            sessionRepository;
 
     private final JwtService jwtService;
 
@@ -19,14 +13,9 @@ public class AccountSecurityService {
 
 
     public AccountSecurityService(
-            FindByIndexNameSessionRepository<? extends Session>
-                    sessionRepository,
             JwtService jwtService,
             RefreshTokenService refreshTokenService
     ) {
-        this.sessionRepository =
-                sessionRepository;
-
         this.jwtService =
                 jwtService;
 
@@ -39,6 +28,13 @@ public class AccountSecurityService {
     // INVALIDATE ACCOUNT
     // ====================================================
 
+    /**
+     * Invalidates all authentication credentials issued to an account.
+     *
+     * The application uses stateless JWT authentication, so there is no
+     * server-side browser session to remove. Refresh tokens are revoked
+     * and an account-wide access-token revocation marker is stored in Redis.
+     */
     public void invalidateAccount(
             String userName
     ) {
@@ -52,15 +48,6 @@ public class AccountSecurityService {
 
         String cleanUsername =
                 userName.trim();
-
-
-        // ------------------------------------------------
-        // Browser session
-        // ------------------------------------------------
-
-        invalidateBrowserSessions(
-                cleanUsername
-        );
 
 
         // ------------------------------------------------
@@ -82,54 +69,5 @@ public class AccountSecurityService {
                         cleanUsername,
                         Instant.now()
                 );
-    }
-
-
-    // ====================================================
-    // INVALIDATE BROWSER SESSIONS
-    // ====================================================
-
-    private void invalidateBrowserSessions(
-            String userName
-    ) {
-
-        Map<String, ? extends Session> sessions =
-                sessionRepository
-                        .findByPrincipalName(
-                                userName
-                        );
-
-
-        if (sessions == null ||
-                sessions.isEmpty()) {
-
-            return;
-        }
-
-
-        for (String sessionId :
-                sessions.keySet()) {
-
-            if (sessionId == null ||
-                    sessionId.isBlank()) {
-
-                continue;
-            }
-
-
-            try {
-
-                sessionRepository.deleteById(
-                        sessionId
-                );
-
-            } catch (Exception ignored) {
-
-                /*
-                 * One stale session should not prevent other
-                 * sessions from being invalidated.
-                 */
-            }
-        }
     }
 }

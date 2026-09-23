@@ -41,15 +41,15 @@ public class PaymentService {
 
 
     @Autowired
-    private RazorpayOrderCreationService orderCreationService;
+    private DummyPaymentOrderService orderCreationService;
 
 
     @Autowired
-    private RazorpayPaymentService razorpayPaymentService;
+    private DummyPaymentVerificationService dummyPaymentVerificationService;
 
 
     // ====================================================
-    // SHOW CHECKOUT (creates/reuses the Razorpay order)
+    // SHOW CHECKOUT (creates/reuses the dummy payment order)
     // ====================================================
 
     public String showCheckout(
@@ -99,10 +99,10 @@ public class PaymentService {
          * request isn't PAYMENT_PENDING or is already paid, and safely
          * returns the *existing* order when one was already created —
          * that's what makes this GET endpoint safe to reload (e.g. the
-         * user closes the Razorpay popup and comes back) instead of
-         * minting a duplicate order every time.
+         * user navigates away from the dummy card form and comes back)
+         * instead of minting a duplicate order every time.
          */
-        RazorpayOrderCreationService.OrderCreationResult orderResult;
+        DummyPaymentOrderService.OrderCreationResult orderResult;
 
         try {
 
@@ -129,7 +129,7 @@ public class PaymentService {
         } catch (Exception exception) {
 
             log.error(
-                    "Unable to create Razorpay order for checkout page: requestId={}, userName={}",
+                    "Unable to create dummy payment order for checkout page: requestId={}, userName={}",
                     requestId,
                     cleanUserName,
                     exception
@@ -147,8 +147,7 @@ public class PaymentService {
         model.addAttribute("platformCharge", request.getPlatformCharge());
         model.addAttribute("finalPrice", request.getFinalPrice());
 
-        model.addAttribute("razorpayKeyId", orderCreationService.getKeyId());
-        model.addAttribute("razorpayOrderId", orderResult.orderId());
+        model.addAttribute("orderId", orderResult.orderId());
         model.addAttribute("amountInSmallestUnit", orderResult.amount());
         model.addAttribute("currency", orderResult.currency());
 
@@ -161,14 +160,17 @@ public class PaymentService {
 
 
     // ====================================================
-    // VERIFY PAYMENT (after Razorpay checkout succeeds)
+    // VERIFY PAYMENT (dummy checkout form submission)
     // ====================================================
 
     @Transactional
     public String verifyPayment(
-            String razorpayOrderId,
-            String razorpayPaymentId,
-            String razorpaySignature,
+            String orderId,
+            String cardHolderName,
+            String cardNumber,
+            String expiryMonth,
+            String expiryYear,
+            String cvv,
             String userName,
             Model model
     ) {
@@ -178,16 +180,19 @@ public class PaymentService {
             return "error";
         }
 
-        if (razorpayOrderId == null || razorpayOrderId.isBlank()
-                || razorpayPaymentId == null || razorpayPaymentId.isBlank()
-                || razorpaySignature == null || razorpaySignature.isBlank()) {
+        if (orderId == null || orderId.isBlank()
+                || cardHolderName == null || cardHolderName.isBlank()
+                || cardNumber == null || cardNumber.isBlank()
+                || expiryMonth == null || expiryMonth.isBlank()
+                || expiryYear == null || expiryYear.isBlank()
+                || cvv == null || cvv.isBlank()) {
 
-            model.addAttribute("message", "Incomplete payment response. Please try again.");
+            model.addAttribute("message", "Incomplete card details. Please try again.");
             return "error";
         }
 
         String cleanUserName = userName.trim();
-        String cleanOrderId = razorpayOrderId.trim();
+        String cleanOrderId = orderId.trim();
 
         /*
          * Scoping the lookup to (orderId, userName) together is the
@@ -206,8 +211,7 @@ public class PaymentService {
             return "error";
         }
 
-        if (request.getStatus() == ServiceRequestStatus.COMPLETED
-                && razorpayPaymentId.trim().equals(request.getRazorpayPaymentId())) {
+        if (request.getStatus() == ServiceRequestStatus.COMPLETED) {
 
             // Already verified (e.g. the user refreshed the callback page).
             model.addAttribute("requestId", request.getId().toHexString());
@@ -216,26 +220,14 @@ public class PaymentService {
             return "rating";
         }
 
-        RazorpayPaymentService.PaymentResult result;
+        DummyPaymentVerificationService.PaymentResult result;
 
         try {
 
-            result = razorpayPaymentService.verifyAndComplete(
+            result = dummyPaymentVerificationService.completePayment(
                     request,
-                    razorpayPaymentId.trim(),
-                    razorpaySignature.trim()
+                    cardNumber.trim()
             );
-
-        } catch (SecurityException exception) {
-
-            log.warn(
-                    "Payment verification rejected (signature/gateway mismatch): requestId={}, orderId={}",
-                    request.getId(),
-                    cleanOrderId
-            );
-
-            model.addAttribute("message", "Payment verification failed. If money was deducted, it will be refunded automatically.");
-            return "error";
 
         } catch (IllegalStateException exception) {
 

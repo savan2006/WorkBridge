@@ -1,6 +1,5 @@
 package net.workBridge.WorkBridge.service.payment;
 
-import com.razorpay.RazorpayClient;
 import lombok.extern.slf4j.Slf4j;
 import net.workBridge.WorkBridge.service.admin.AuditLogService;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
@@ -12,7 +11,6 @@ import net.workBridge.WorkBridge.entity.payment.Payment;
 import net.workBridge.WorkBridge.repository.request.ServiceRequestRepository;
 import net.workBridge.WorkBridge.repository.request.UserActiveRequestLockRepository;
 import net.workBridge.WorkBridge.repository.worker.WorkerRepository;
-import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -21,18 +19,24 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
+/*
+ * Provides the local dummy payment-verification flow. There is no
+ * real gateway to call out to anymore, so the signature check and
+ * the "fetch the payment back from the gateway and cross-check
+ * id/order/status/amount" steps (previously steps 1-6) are gone.
+ * Whatever dummy card details the user typed in are accepted as-is
+ * and the payment always succeeds — that's the whole point of the
+ * dummy checkout. Everything after that (idempotency, the atomic
+ * request transition, the payment record, worker stats, releasing
+ * the active-request lock) is unchanged, so the rest of the app
+ * behaves exactly like it did with a real gateway behind it.
+ */
 @Service
 @Slf4j
-public class RazorpayPaymentService {
-
-    private final RazorpayClient razorpayClient;
-
-    private final RazorpayPaymentVerificationService
-            verificationService;
+public class DummyPaymentVerificationService {
 
     private final PaymentRepository paymentRepository;
 
@@ -49,9 +53,7 @@ public class RazorpayPaymentService {
     private final AuditLogService auditLogService;
 
 
-    public RazorpayPaymentService(
-            RazorpayClient razorpayClient,
-            RazorpayPaymentVerificationService verificationService,
+    public DummyPaymentVerificationService(
             PaymentRepository paymentRepository,
             ServiceRequestRepository serviceRequestRepository,
             WorkerRepository workerRepository,
@@ -59,12 +61,6 @@ public class RazorpayPaymentService {
             MongoTemplate mongoTemplate,
             AuditLogService auditLogService
     ) {
-        this.razorpayClient =
-                razorpayClient;
-
-        this.verificationService =
-                verificationService;
-
         this.paymentRepository =
                 paymentRepository;
 
@@ -86,14 +82,20 @@ public class RazorpayPaymentService {
 
 
     // ====================================================
-    // VERIFY AND COMPLETE PAYMENT
+    // COMPLETE DUMMY PAYMENT
     // ====================================================
 
+    /*
+     * cardHolderName/cardNumber/expiryMonth/expiryYear/cvv are never
+     * charged against anything real and are not persisted — they
+     * only exist so the checkout page has something to submit. Only
+     * the last 4 digits of the card number are kept, for the same
+     * "looks like a receipt" reason a real gateway would show them.
+     */
     @Transactional
-    public PaymentResult verifyAndComplete(
+    public PaymentResult completePayment(
             ServiceRequest request,
-            String paymentId,
-            String signature
+            String cardNumber
     ) {
 
         if (request == null) {
@@ -121,236 +123,36 @@ public class RazorpayPaymentService {
         }
 
 
-        if (paymentId == null ||
-                paymentId.isBlank()) {
-
-            throw new IllegalArgumentException(
-                    "Razorpay payment ID is required."
-            );
-        }
-
-
-        if (signature == null ||
-                signature.isBlank()) {
-
-            throw new IllegalArgumentException(
-                    "Razorpay signature is required."
-            );
-        }
+        String dummyPaymentId =
+                "dummy_pay_" +
+                        UUID.randomUUID()
+                                .toString()
+                                .replace(
+                                        "-",
+                                        ""
+                                );
 
 
-        String cleanPaymentId =
-                paymentId.trim();
-
-
-        String cleanSignature =
-                signature.trim();
-
-
-        // =================================================
-        // 1. VERIFY CHECKOUT SIGNATURE
-        // =================================================
-
-        boolean signatureValid =
-                verificationService
-                        .verifyPaymentSignature(
-                                request.getOrderId(),
-                                cleanPaymentId,
-                                cleanSignature
-                        );
-
-
-        if (!signatureValid) {
-
-            log.warn(
-                    "Razorpay signature verification FAILED: requestId={}, orderId={}, paymentId={}",
-                    request.getId(),
-                    request.getOrderId(),
-                    cleanPaymentId
-            );
-
-            throw new SecurityException(
-                    "Payment signature verification failed."
-            );
-        }
-
-
-        // =================================================
-        // 2. FETCH PAYMENT FROM RAZORPAY
-        // =================================================
-
-        com.razorpay.Payment razorpayPayment;
-
-
-        try {
-
-            razorpayPayment =
-                    razorpayClient
-                            .payments
-                            .fetch(
-                                    cleanPaymentId
-                            );
-
-        } catch (Exception exception) {
-
-            log.error(
-                    "Failed to fetch payment from Razorpay gateway: requestId={}, paymentId={}",
-                    request.getId(),
-                    cleanPaymentId,
-                    exception
-            );
-
-            throw new IllegalStateException(
-                    "Unable to verify payment with payment gateway.",
-                    exception
-            );
-        }
-
-
-        if (razorpayPayment == null) {
-
-            throw new IllegalStateException(
-                    "Payment was not found at the payment gateway."
-            );
-        }
-
-
-        // =================================================
-        // 3. VERIFY PAYMENT ID
-        // =================================================
-
-        String gatewayPaymentId =
-                getString(
-                        razorpayPayment,
-                        "id"
-                );
-
-
-        if (gatewayPaymentId == null ||
-                !cleanPaymentId.equals(
-                        gatewayPaymentId
-                )) {
-
-            throw new SecurityException(
-                    "Gateway payment ID does not match."
-            );
-        }
-
-
-        // =================================================
-        // 4. VERIFY ORDER ID
-        // =================================================
-
-        String gatewayOrderId =
-                getString(
-                        razorpayPayment,
-                        "order_id"
-                );
-
-
-        if (gatewayOrderId == null ||
-                !request.getOrderId()
-                        .equals(
-                                gatewayOrderId
-                        )) {
-
-            throw new SecurityException(
-                    "Gateway order does not match this request."
-            );
-        }
-
-
-        // =================================================
-        // 5. VERIFY STATUS
-        // =================================================
-
-        String gatewayStatus =
-                getString(
-                        razorpayPayment,
-                        "status"
-                );
-
-
-        if (gatewayStatus == null ||
-                !"captured".equalsIgnoreCase(
-                        gatewayStatus
-                )) {
-
-            throw new IllegalStateException(
-                    "Payment has not been captured."
-            );
-        }
-
-
-        // =================================================
-        // 6. VERIFY AMOUNT
-        // =================================================
-
-        Object gatewayAmountValue =
-                razorpayPayment.get(
-                        "amount"
-                );
-
-
-        if (gatewayAmountValue == null) {
-
-            throw new SecurityException(
-                    "Gateway payment amount is missing."
-            );
-        }
-
-
-        long gatewayAmount;
-
-
-        try {
-
-            gatewayAmount =
-                    Long.parseLong(
-                            gatewayAmountValue
-                                    .toString()
-                    );
-
-        } catch (NumberFormatException exception) {
-
-            throw new SecurityException(
-                    "Invalid gateway payment amount."
-            );
-        }
-
-
-        BigDecimal expectedAmount =
-                BigDecimal
-                        .valueOf(
-                                request.getFinalPrice()
+        String cardLastFour =
+                cardNumber == null ||
+                        cardNumber.isBlank()
+                        ? "----"
+                        : cardNumber
+                        .replaceAll(
+                                "\\s+",
+                                ""
                         )
-                        .setScale(
-                                2,
-                                RoundingMode.HALF_UP
+                        .replaceAll(
+                                ".*(?=.{4}$)",
+                                ""
                         );
 
 
-        long expectedAmountInSmallestUnit =
-                expectedAmount
-                        .movePointRight(2)
-                        .longValueExact();
-
-
-        if (gatewayAmount !=
-                expectedAmountInSmallestUnit) {
-
-            throw new SecurityException(
-                    "Gateway payment amount does not match the server amount."
-            );
-        }
-
-
         // =================================================
-        // 7. IDEMPOTENCY
+        // 1. IDEMPOTENCY
         // =================================================
 
-        net.workBridge.WorkBridge.entity.payment.Payment
-                existingPayment =
+        Payment existingPayment =
                 paymentRepository
                         .findByServiceRequestId(
                                 request.getId()
@@ -359,9 +161,8 @@ public class RazorpayPaymentService {
 
 
         if (existingPayment != null &&
-                "SUCCESS".equalsIgnoreCase(
-                        existingPayment.getStatus().getValue()
-                )) {
+                existingPayment.getStatus()
+                        == PaymentStatus.CAPTURED) {
 
             return new PaymentResult(
                     true,
@@ -374,26 +175,7 @@ public class RazorpayPaymentService {
 
 
         // =================================================
-        // 8. PREVENT PAYMENT-ID REUSE
-        // =================================================
-
-        boolean paymentAlreadyUsed =
-                paymentRepository
-                        .existsByRazorpayPaymentId(
-                                cleanPaymentId
-                        );
-
-
-        if (paymentAlreadyUsed) {
-
-            throw new IllegalStateException(
-                    "This gateway payment has already been processed."
-            );
-        }
-
-
-        // =================================================
-        // 9. ATOMIC REQUEST TRANSITION
+        // 2. ATOMIC REQUEST TRANSITION
         // =================================================
 
         LocalDateTime now =
@@ -444,13 +226,7 @@ public class RazorpayPaymentService {
 
         requestUpdate.set(
                 "razorpayPaymentId",
-                cleanPaymentId
-        );
-
-
-        requestUpdate.set(
-                "razorpaySignature",
-                cleanSignature
+                dummyPaymentId
         );
 
 
@@ -502,15 +278,12 @@ public class RazorpayPaymentService {
 
             if (currentRequest != null &&
                     currentRequest.getStatus()
-                            == ServiceRequestStatus.COMPLETED &&
-                    cleanPaymentId.equals(
-                            currentRequest
-                                    .getRazorpayPaymentId()
-                    )) {
+                            == ServiceRequestStatus.COMPLETED) {
 
                 return new PaymentResult(
                         true,
-                        cleanPaymentId,
+                        currentRequest
+                                .getRazorpayPaymentId(),
                         currentRequest
                                 .getOrderId()
                 );
@@ -524,18 +297,17 @@ public class RazorpayPaymentService {
 
 
         // =================================================
-        // 10. SAVE PAYMENT RECORD
+        // 3. SAVE PAYMENT RECORD
         // =================================================
 
-        net.workBridge.WorkBridge.entity.payment.Payment
-                payment =
+        Payment payment =
                 existingPayment;
 
 
         if (payment == null) {
 
             payment =
-                    new net.workBridge.WorkBridge.entity.payment.Payment();
+                    new Payment();
 
 
             payment.setServiceRequestId(
@@ -557,12 +329,12 @@ public class RazorpayPaymentService {
 
 
         payment.setPaymentMethod(
-                "RAZORPAY"
+                "DUMMY (card ending " + cardLastFour + ")"
         );
 
 
         payment.setTransactionId(
-                cleanPaymentId
+                dummyPaymentId
         );
 
 
@@ -573,12 +345,7 @@ public class RazorpayPaymentService {
 
 
         payment.setRazorpayPaymentId(
-                cleanPaymentId
-        );
-
-
-        payment.setRazorpaySignature(
-                cleanSignature
+                dummyPaymentId
         );
 
 
@@ -600,15 +367,6 @@ public class RazorpayPaymentService {
 
         } catch (Exception exception) {
 
-            /*
-             * Do not silently convert a successful payment into
-             * an unrelated error after the request has already
-             * transitioned.
-             *
-             * MongoDB transactions should roll this operation back
-             * when the application is connected to the supported
-             * transactional Atlas deployment.
-             */
             throw new IllegalStateException(
                     "Unable to save payment record.",
                     exception
@@ -617,7 +375,7 @@ public class RazorpayPaymentService {
 
 
         // =================================================
-        // 11. UPDATE WORKER
+        // 4. UPDATE WORKER
         // =================================================
 
         Worker worker = null;
@@ -667,7 +425,7 @@ public class RazorpayPaymentService {
 
 
         // =================================================
-        // 12. RELEASE ACTIVE REQUEST LOCK
+        // 5. RELEASE ACTIVE REQUEST LOCK
         // =================================================
 
         userActiveRequestLockRepository
@@ -680,61 +438,26 @@ public class RazorpayPaymentService {
         auditLogService.log(
                 "PAYMENT_SUCCESS",
                 "PAYMENT",
-                cleanPaymentId,
-                "Razorpay payment verified via checkout for service "
+                dummyPaymentId,
+                "Dummy payment completed for service "
                         + "request " + completedRequest.getId()
                         + " (order " + completedRequest.getOrderId() + ")."
         );
 
         log.info(
-                "Payment verified and completed: requestId={}, orderId={}, paymentId={}",
+                "Dummy payment completed: requestId={}, orderId={}, paymentId={}",
                 completedRequest.getId(),
                 completedRequest.getOrderId(),
-                cleanPaymentId
+                dummyPaymentId
         );
 
 
         return new PaymentResult(
                 true,
-                cleanPaymentId,
+                dummyPaymentId,
                 completedRequest
                         .getOrderId()
         );
-    }
-
-
-    // ====================================================
-    // READ JSON VALUE
-    // ====================================================
-
-    private String getString(
-            com.razorpay.Payment payment,
-            String field
-    ) {
-
-        Object value =
-                payment.get(
-                        field
-                );
-
-
-        if (value == null) {
-
-            return null;
-        }
-
-
-        String text =
-                value.toString();
-
-
-        if (text.isBlank()) {
-
-            return null;
-        }
-
-
-        return text;
     }
 
 

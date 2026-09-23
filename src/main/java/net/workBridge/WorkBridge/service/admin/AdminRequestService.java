@@ -340,7 +340,7 @@ public class AdminRequestService {
      * This does NOT fabricate a payment — it sends the request back
      * to PAYMENT_PENDING, the exact same state a normal completion
      * confirmation produces, so the customer goes through the real
-     * /payment/checkout -> Razorpay flow. If they still don't pay,
+     * /payment/checkout flow. If they still don't pay,
      * that's a genuine limitation of not holding a payment method on
      * file, not something this method can force — same trade-off
      * every marketplace without stored-card mandates has.

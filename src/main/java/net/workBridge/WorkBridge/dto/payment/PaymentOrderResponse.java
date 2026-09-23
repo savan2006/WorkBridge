@@ -13,8 +13,6 @@ public class PaymentOrderResponse {
 
     private String orderId;
 
-    private String keyId;
-
     private long amount;
 
     private String currency;
@@ -27,7 +25,6 @@ public class PaymentOrderResponse {
             int status,
             String message,
             String orderId,
-            String keyId,
             long amount,
             String currency,
             String requestId
@@ -43,9 +40,6 @@ public class PaymentOrderResponse {
 
         this.orderId =
                 orderId;
-
-        this.keyId =
-                keyId;
 
         this.amount =
                 amount;

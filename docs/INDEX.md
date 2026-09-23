@@ -34,7 +34,7 @@ Common tasks
   To run locally: use the Maven wrapper (mvnw or mvnw.cmd) or `mvn spring-boot:run` from project root.
 
 Search tips for non-technical users
-- Use your code editor’s file search for keywords like "login", "register", "razorpay", or controller method names.
+- Use your code editor’s file search for keywords like "login", "register", "payment", or controller method names.
 - If unsure, open src/main/java/net/workBridge/WorkBridge and look for a matching feature folder (admin, auth, payment, worker, user, etc.)
 
 If you'd like, an optional "INDEX.html" can be added under docs/ for clickable navigation.

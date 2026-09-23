@@ -65,7 +65,9 @@ public class Payment {
 
 
     // ====================================================
-    // RAZORPAY
+    // PAYMENT GATEWAY REFERENCE (field names kept from the
+    // Previous payment-gateway field names; now populated by the dummy
+    // payment flow)
     // ====================================================
 
     private String razorpayOrderId;

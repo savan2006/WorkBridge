@@ -15,8 +15,6 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -38,10 +36,14 @@ public class SpringSecurity {
 
 
     /*
-     * Handles Authorization: Bearer <token> requests for the
-     * /api/v1/** JWT surface. It quietly steps aside for requests
-     * with no Bearer header, so it is safe to run in front of the
-     * session-based browser routes as well.
+     * The ONLY authentication mechanism in the app — there is no
+     * HTTP session and no cookie anymore. Every request (API calls
+     * under /api/v1/** and the Thymeleaf-rendered pages alike) is
+     * authenticated per-request from an "Authorization: Bearer
+     * <token>" header. It quietly steps aside for requests with no
+     * Bearer header, which is what leaves truly public routes (see
+     * the permitAll matchers below) unauthenticated instead of
+     * erroring out.
      */
     @Autowired
     private JwtAuthenticationFilter
@@ -57,35 +59,6 @@ public class SpringSecurity {
      */
     @Value("${workbridge.allowed-origins:http://localhost:3000,http://localhost:5173}")
     private String allowedOrigins;
-
-
-    // ====================================================
-    // SESSION REGISTRY LISTENER
-    // ====================================================
-
-    /*
-     * Without this, maximumSessions(1) + maxSessionsPreventsLogin(true)
-     * below silently breaks in a way that's easy to miss in testing
-     * but hits every real user eventually: Spring Security's
-     * SessionRegistry only finds out a session has ended (browser
-     * closed without logging out, session timed out, container
-     * restarted) via ServletContext session-destroyed events. Nothing
-     * publishes those events into Spring's ApplicationContext unless
-     * this listener is registered — so the registry keeps believing a
-     * long-dead session is still "the one active session" for that
-     * account, and maxSessionsPreventsLogin(true) then refuses every
-     * subsequent login attempt for that user until the session
-     * happens to be evicted some other way. This is also exactly the
-     * scenario PasswordResetService's revokeAllForUser() comment
-     * describes wanting to prevent (kicking out a stale/compromised
-     * session) — without this listener, a stale browser session
-     * doesn't fully go away just because the JWT refresh tokens were
-     * revoked.
-     */
-    @Bean
-    public HttpSessionEventPublisher httpSessionEventPublisher() {
-        return new HttpSessionEventPublisher();
-    }
 
 
     // ====================================================
@@ -139,12 +112,6 @@ public class SpringSecurity {
             HttpSecurity http
     ) throws Exception {
 
-        CookieCsrfTokenRepository
-                csrfTokenRepository =
-                CookieCsrfTokenRepository
-                        .withHttpOnlyFalse();
-
-
         return http
 
                 // =================================================
@@ -178,8 +145,7 @@ public class SpringSecurity {
 
                         .requestMatchers(
                                 "/auth/signup/user",
-                                "/auth/signup/worker",
-                                "/auth/login"
+                                "/auth/signup/worker"
                         )
                         .permitAll()
 
@@ -187,12 +153,6 @@ public class SpringSecurity {
                         /*
                          * Forgot/reset password must be reachable by
                          * someone who is, by definition, not logged in.
-                         * Unlike login/signup above, these are
-                         * server-rendered forms (GET shows the page,
-                         * POST submits it) so they keep normal CSRF
-                         * protection instead of being CSRF-ignored —
-                         * same pattern as the quotation/completion
-                         * action-link pages.
                          */
                         .requestMatchers(
                                 "/auth/forgot-password",
@@ -215,33 +175,6 @@ public class SpringSecurity {
                                 "/api/v1/auth/refresh"
                         )
                         .permitAll()
-
-
-                        // -----------------------------------------
-                        // PAYMENT WEBHOOK (RAZORPAY)
-                        // -----------------------------------------
-
-                        /*
-                         * Razorpay's servers call this endpoint directly.
-                         * They hold no session and no JWT, so this route
-                         * must stay open at the Spring Security layer.
-                         * Authenticity is verified inside the controller
-                         * via the X-Razorpay-Signature HMAC check.
-                         */
-                        .requestMatchers(
-                                "/api/v1/webhooks/razorpay/**"
-                        )
-                        .permitAll()
-
-
-                        // -----------------------------------------
-                        // LOGOUT
-                        // -----------------------------------------
-
-                        .requestMatchers(
-                                "/auth/logout"
-                        )
-                        .authenticated()
 
 
                         // -----------------------------------------
@@ -357,7 +290,7 @@ public class SpringSecurity {
                          * anyRequest().authenticated() below — meaning
                          * any authenticated principal (any role) could
                          * call it, not just users. Matching the
-                         * session-based rule above.
+                         * Thymeleaf /payment/** rule above.
                          */
                         .requestMatchers(
                                 "/api/v1/payments/**"
@@ -421,17 +354,17 @@ public class SpringSecurity {
                 // CSRF
                 // =================================================
 
-                .csrf(csrf -> csrf
- 
-                        .csrfTokenRepository(
-                                csrfTokenRepository
-                        )
- 
-                        .ignoringRequestMatchers(
-                                "/auth/signup/user",
-                                "/auth/signup/worker",
-                                "/auth/login"
-                        )
+                /*
+                 * CSRF protection defends against a browser silently
+                 * sending an ambient credential (a cookie) it holds
+                 * for this site. There is no cookie anymore — every
+                 * request must explicitly attach an Authorization:
+                 * Bearer header, which a third-party page cannot
+                 * forge on a victim's behalf — so CSRF simply does
+                 * not apply to this app anymore.
+                 */
+                .csrf(
+                        csrf -> csrf.disable()
                 )
 
                 .headers(headers -> headers
@@ -442,45 +375,26 @@ public class SpringSecurity {
                         )
                         .frameOptions(frame -> frame.deny())
                         .contentSecurityPolicy(csp -> csp
-                                /*
-                                 * script-src/frame-src/connect-src/img-src carry an
-                                 * explicit allowance for Razorpay's own domains.
-                                 * checkout.js MUST be loaded from
-                                 * checkout.razorpay.com directly (Razorpay's PCI
-                                 * compliance requirement — it cannot be bundled or
-                                 * self-hosted), it opens payment methods in an
-                                 * embedded iframe/popup from api.razorpay.com, and
-                                 * it calls home to those domains for the actual
-                                 * charge + fraud-signal beacons. Without these the
-                                 * "Pay now" button silently does nothing — the
-                                 * script never loads and no error is obvious to a
-                                 * user, only in the browser console.
-                                 */
-                                .policyDirectives("default-src 'self'; img-src 'self' data: https://*.razorpay.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com; frame-src https://api.razorpay.com https://checkout.razorpay.com; connect-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com; object-src 'none'; frame-ancestors 'none';")
+                                .policyDirectives("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none';")
                         )
                 )
- 
- 
+
+
                 // =================================================
                 // SESSION
                 // =================================================
 
+                /*
+                 * No HTTP session is ever created. Every request is
+                 * authenticated fresh from its Authorization: Bearer
+                 * header by jwtAuthenticationFilter below — there is
+                 * nothing left for Spring Security to store between
+                 * requests, and no session cookie is ever issued.
+                 */
                 .sessionManagement(session -> session
 
                         .sessionCreationPolicy(
-                                SessionCreationPolicy.IF_REQUIRED
-                        )
-
-                        .sessionFixation(
-                                sessionFixation ->
-                                        sessionFixation
-                                                .changeSessionId()
-                        )
-
-                        .maximumSessions(1)
-
-                        .maxSessionsPreventsLogin(
-                                true
+                                SessionCreationPolicy.STATELESS
                         )
                 )
 
@@ -491,8 +405,8 @@ public class SpringSecurity {
 
                 /*
                  * Without this line the filter class exists but never
-                 * runs, and every request to /api/v1/** falls through
-                 * with no authentication at all.
+                 * runs, and every request falls through with no
+                 * authentication at all.
                  */
                 .addFilterBefore(
                         jwtAuthenticationFilter,

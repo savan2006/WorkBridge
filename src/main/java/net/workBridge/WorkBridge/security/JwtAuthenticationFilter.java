@@ -50,27 +50,62 @@ public class JwtAuthenticationFilter
                 );
 
 
-        if (authorization == null ||
-                !authorization.startsWith(
+        String token = null;
+
+
+        if (authorization != null &&
+                authorization.startsWith(
                         "Bearer "
                 )) {
 
-            filterChain.doFilter(
-                    request,
-                    response
-            );
-
-            return;
+            token =
+                    authorization
+                            .substring(7)
+                            .trim();
         }
 
 
-        String token =
-                authorization
-                        .substring(7)
-                        .trim();
+        /*
+         * There is no cookie and no HTTP session anywhere in this
+         * app, so a real browser navigation (clicking a link, a
+         * server-side redirect, typing a URL) to one of the
+         * Thymeleaf-rendered pages — /payment/checkout, /admin/**,
+         * /worker/**, /user/**, /quotation/**, /rating/** — has no
+         * way to attach a custom Authorization header; browsers only
+         * do that for script-driven requests (fetch/XHR), never for
+         * plain top-level navigation. Falling back to a `token`
+         * query parameter on GET requests is what makes those pages
+         * reachable at all under a JWT-only, cookie-less model.
+         *
+         * This is a real, known trade-off, not an oversight: a token
+         * in a URL can end up in server access logs, browser history
+         * and the Referer header sent to any third-party resource
+         * the page loads. Because of that this fallback is GET-only
+         * (state-changing POST/PUT/DELETE calls must still use the
+         * header) and the token is still a short-lived access token
+         * subject to the exact same revocation checks below.
+         */
+        if (token == null &&
+                "GET".equalsIgnoreCase(
+                        request.getMethod()
+                )) {
+
+            String queryToken =
+                    request.getParameter(
+                            "token"
+                    );
+
+            if (queryToken != null &&
+                    !queryToken.isBlank()) {
+
+                token =
+                        queryToken.trim();
+            }
+        }
 
 
-        if (token.isBlank()) {
+        if (token == null ||
+                token.isBlank()) {
 
             filterChain.doFilter(
                     request,

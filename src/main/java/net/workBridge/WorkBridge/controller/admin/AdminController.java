@@ -911,7 +911,6 @@ public class AdminController {
                         .getContext()
                         .getAuthentication();
 
-
         if (authentication == null ||
                 !authentication.isAuthenticated()) {
 

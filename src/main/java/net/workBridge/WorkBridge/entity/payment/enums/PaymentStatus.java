@@ -5,7 +5,7 @@ public enum PaymentStatus {
     // Payment record is created but payment has not started
     CREATED("created"),
 
-    // Razorpay order is created and waiting for payment
+    // Payment order is created and waiting for payment
     ORDER_CREATED("order_created"),
 
     // Payment is authorized but not captured yet

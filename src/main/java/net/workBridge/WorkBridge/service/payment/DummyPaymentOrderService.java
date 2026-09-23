@@ -1,6 +1,5 @@
 package net.workBridge.WorkBridge.service.payment;
 
-import com.razorpay.RazorpayClient;
 import lombok.extern.slf4j.Slf4j;
 import net.workBridge.WorkBridge.entity.payment.Payment;
 import net.workBridge.WorkBridge.entity.request.ServiceRequest;
@@ -15,38 +14,34 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
+/*
+ * Replaces the previous external payment-gateway order creation service. There
+ * is no external payment gateway anymore — this just mints a local
+ * "order" reference so the rest of the payment/checkout flow (which
+ * is keyed off an order ID) keeps working unchanged. The
+ * the existing payment-reference fields
+ * field names on Payment and ServiceRequest are kept as-is (rather
+ * than renamed everywhere) purely to avoid touching every repository,
+ * analytics query and notification that reads them — they now just
+ * mean "the dummy gateway's order/payment reference".
+ */
 @Service
 @Slf4j
-public class RazorpayOrderCreationService {
+public class DummyPaymentOrderService {
 
-    private final RazorpayClient razorpayClient;
-
-    private final RazorpayProperties razorpayProperties;
-
-    private final RazorpayOrderService razorpayOrderService;
+    private static final String CURRENCY = "INR";
 
     private final PaymentRepository paymentRepository;
 
     private final ServiceRequestRepository serviceRequestRepository;
 
 
-    public RazorpayOrderCreationService(
-            RazorpayClient razorpayClient,
-            RazorpayProperties razorpayProperties,
-            RazorpayOrderService razorpayOrderService,
+    public DummyPaymentOrderService(
             PaymentRepository paymentRepository,
             ServiceRequestRepository serviceRequestRepository
     ) {
-        this.razorpayClient =
-                razorpayClient;
-
-        this.razorpayProperties =
-                razorpayProperties;
-
-        this.razorpayOrderService =
-                razorpayOrderService;
-
         this.paymentRepository =
                 paymentRepository;
 
@@ -183,20 +178,15 @@ public class RazorpayOrderCreationService {
                         existingPayment
                                 .getRazorpayOrderId(),
                         amountInSmallestUnit,
-                        razorpayProperties
-                                .getCurrency(),
+                        CURRENCY,
                         request.getId()
                                 .toHexString()
                 );
             }
 
 
-            if ("SUCCESS".equalsIgnoreCase(
-                    existingPayment.getStatus().getValue()
-            ) ||
-                    "CAPTURED".equalsIgnoreCase(
-                            existingPayment.getStatus().getValue()
-                    )) {
+            if (existingPayment.getStatus()
+                    == PaymentStatus.CAPTURED) {
 
                 throw new IllegalStateException(
                         "Payment has already been completed."
@@ -215,8 +205,7 @@ public class RazorpayOrderCreationService {
             return new OrderCreationResult(
                     request.getOrderId(),
                     amountInSmallestUnit,
-                    razorpayProperties
-                            .getCurrency(),
+                    CURRENCY,
                     request.getId()
                             .toHexString()
             );
@@ -224,14 +213,17 @@ public class RazorpayOrderCreationService {
 
 
         // =================================================
-        // CREATE RAZORPAY ORDER
+        // CREATE DUMMY ORDER
         // =================================================
 
-        RazorpayOrderService.RazorpayOrderResult
-                razorpayOrder =
-                razorpayOrderService.createOrder(
-                        request
-                );
+        String dummyOrderId =
+                "dummy_order_" +
+                        UUID.randomUUID()
+                                .toString()
+                                .replace(
+                                        "-",
+                                        ""
+                                );
 
 
         LocalDateTime now =
@@ -269,12 +261,12 @@ public class RazorpayOrderCreationService {
 
 
         payment.setPaymentMethod(
-                "RAZORPAY"
+                "DUMMY"
         );
 
 
         payment.setRazorpayOrderId(
-                razorpayOrder.orderId()
+                dummyOrderId
         );
 
 
@@ -317,8 +309,7 @@ public class RazorpayOrderCreationService {
                         concurrentPayment
                                 .getRazorpayOrderId(),
                         amountInSmallestUnit,
-                        razorpayProperties
-                                .getCurrency(),
+                        CURRENCY,
                         request.getId()
                                 .toHexString()
                 );
@@ -341,7 +332,7 @@ public class RazorpayOrderCreationService {
         // =================================================
 
         request.setOrderId(
-                razorpayOrder.orderId()
+                dummyOrderId
         );
 
 
@@ -367,32 +358,20 @@ public class RazorpayOrderCreationService {
 
 
         log.info(
-                "Payment order created: requestId={}, orderId={}, amount={}",
+                "Dummy payment order created: requestId={}, orderId={}, amount={}",
                 request.getId(),
-                razorpayOrder.orderId(),
+                dummyOrderId,
                 amountInSmallestUnit
         );
 
 
         return new OrderCreationResult(
-                razorpayOrder.orderId(),
+                dummyOrderId,
                 amountInSmallestUnit,
-                razorpayProperties
-                        .getCurrency(),
+                CURRENCY,
                 request.getId()
                         .toHexString()
         );
-    }
-
-
-    // ====================================================
-    // PUBLIC KEY ID
-    // ====================================================
-
-    public String getKeyId() {
-
-        return razorpayProperties
-                .getKeyId();
     }
 
 

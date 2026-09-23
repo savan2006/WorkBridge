@@ -70,13 +70,6 @@
 #            class: javax.net.ssl.SSLSocketFactory
 #            fallback: false
 #
-#  session:
-#    store-type: none
-#    timeout: 30m
-#    redis:
-#      namespace: workbridge:session
-#      repository-type: indexed
-#
 #server:
 #  port: ${SERVER_PORT:8080}
 #  forward-headers-strategy: framework
@@ -109,13 +102,6 @@
 #  # REQUIRED — your real frontend domain(s), comma-separated.
 #  allowed-origins: ${WORKBRIDGE_ALLOWED_ORIGINS}
 #
-#  security:
-#    # Defaults to true (HTTPS-only cookies) in prod, unlike the
-#    # base config's false, which is only safe for plain-http
-#    # localhost. Override to false only if you're deliberately
-#    # testing prod mode locally over http.
-#    secure-cookies: ${WORKBRIDGE_SECURE_COOKIES:true}
-#
 #  jwt:
 #    # REQUIRED — your real, private JWT signing secret. Must be
 #    # different from any secret used in dev.
@@ -123,15 +109,6 @@
 #    issuer: ${WORKBRIDGE_JWT_ISSUER:workbridge}
 #    access-token-minutes: ${WORKBRIDGE_JWT_ACCESS_TOKEN_MINUTES:15}
 #    refresh-token-days: ${WORKBRIDGE_JWT_REFRESH_TOKEN_DAYS:7}
-#
-#  razorpay:
-#    # REQUIRED — use LIVE keys only once you're genuinely ready to
-#    # take real payments. Test keys (rzp_test_...) work fine here
-#    # too while you're still validating the deploy itself.
-#    key-id: ${RAZORPAY_KEY_ID}
-#    key-secret: ${RAZORPAY_KEY_SECRET}
-#    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET}
-#    currency: ${RAZORPAY_CURRENCY:INR}
 #
 #  sms:
 #    enabled: ${WORKBRIDGE_SMS_ENABLED:false}
@@ -267,15 +244,6 @@ spring:
             fallback: false
 
 
-  session:
-    store-type: none
-    timeout: 30m
-
-    redis:
-      namespace: workbridge:session
-      repository-type: indexed
-
-
 # ==========================================================
 # SERVER
 # ==========================================================
@@ -339,11 +307,6 @@ workbridge:
 
   allowed-origins: ${WORKBRIDGE_ALLOWED_ORIGINS}
 
-  security:
-
-    secure-cookies: ${WORKBRIDGE_SECURE_COOKIES:true}
-
-
   jwt:
 
     secret: ${WORKBRIDGE_JWT_SECRET}
@@ -355,17 +318,6 @@ workbridge:
 
     refresh-token-days:
       ${WORKBRIDGE_JWT_REFRESH_TOKEN_DAYS:7}
-
-
-  razorpay:
-
-    key-id: ${RAZORPAY_KEY_ID}
-
-    key-secret: ${RAZORPAY_KEY_SECRET}
-
-    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET}
-
-    currency: ${RAZORPAY_CURRENCY:INR}
 
 
   sms:

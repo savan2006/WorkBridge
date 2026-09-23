@@ -13,19 +13,18 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 /*
  * Without an explicit TaskScheduler bean, Spring Boot backs all
  * @Scheduled methods with a single-threaded default scheduler. This
- * app has three independent scheduled jobs sharing that one thread:
+ * app has two independent scheduled jobs sharing that one thread:
  *
- *   - RazorpayWebhookEventProcessor  (every 2 seconds — payments)
  *   - RequestExpirationService       (every 5 minutes)
  *   - AdminReportScheduler           (every few days)
  *
  * On a single thread, a slow or blocking run of one job (e.g. a mail
  * send hanging in AdminReportScheduler) delays every other job behind
- * it — including payment webhook processing. A small dedicated pool
- * lets them run independently so one job's slowness can't stall
- * another's. A rejection policy is also set so that if every thread
- * is genuinely busy, a scheduled run is skipped and logged rather
- * than crashing the scheduler thread or throwing away silently.
+ * it. A small dedicated pool lets them run independently so one job's
+ * slowness can't stall another's. A rejection policy is also set so
+ * that if every thread is genuinely busy, a scheduled run is skipped
+ * and logged rather than crashing the scheduler thread or throwing
+ * away silently.
  */
 @Configuration
 @EnableScheduling

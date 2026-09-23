@@ -39,8 +39,8 @@ public class AdminPaymentRiskAnalyticsService {
 
         /*
          * ServiceRequest.paymentStatus only ever holds "ORDER_CREATED"
-         * or "SUCCESS" (see RazorpayOrderCreationService /
-         * RazorpayPaymentService / RazorpayWebhookPaymentProcessor) —
+         * or "SUCCESS" (see DummyPaymentOrderService /
+         * DummyPaymentVerificationService) —
          * a failed payment never touches that field, it only ever
          * updates the separate Payment document's own status to
          * PaymentStatus.FAILED. Counting on ServiceRequest.paymentStatus

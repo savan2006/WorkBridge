@@ -66,14 +66,6 @@
 #            class: javax.net.ssl.SSLSocketFactory
 #            fallback: false
 #
-#  session:
-#    store-type: none
-#    timeout: 30m
-#
-#    redis:
-#      namespace: workbridge:session
-#      repository-type: indexed
-#
 #logging:
 #  level:
 #    root: INFO
@@ -107,9 +99,6 @@
 #  # localhost defaults baked into the @Value annotation.
 #  allowed-origins: ${WORKBRIDGE_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:4173}
 #
-#  security:
-#    secure-cookies: ${WORKBRIDGE_SECURE_COOKIES:false}
-#
 #  jwt:
 #    secret: ${WORKBRIDGE_JWT_SECRET:ZGV2X3dvcmticmlkZ2Vfand0X3NlY3JldF9rZXlfbWluaW11bV8zMl9jaGFyYWN0ZXJzX2xvbmdfZm9yX3Rlc3RpbmdfcHVycG9zZXM=}
 #    issuer: workbridge
@@ -122,12 +111,6 @@
 #    # forever — especially since reuse gets detected and revoked
 #    # (see RefreshTokenService).
 #    refresh-token-days: 7
-#
-#  razorpay:
-#    key-id: ${RAZORPAY_KEY_ID:dummy-razorpay-key-id}
-#    key-secret: ${RAZORPAY_KEY_SECRET:dummy-razorpay-key-secret}
-#    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:dummy-razorpay-webhook-secret}
-#    currency: INR
 #
 #  sms:
 #    enabled: ${WORKBRIDGE_SMS_ENABLED:false}
@@ -261,15 +244,6 @@ spring:
             fallback: false
 
 
-  session:
-    store-type: none
-    timeout: 30m
-
-    redis:
-      namespace: workbridge:session
-      repository-type: indexed
-
-
 # ==========================================================
 # LOGGING
 # ==========================================================
@@ -355,22 +329,12 @@ workbridge:
 
   allowed-origins: ${WORKBRIDGE_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:4173}
 
-  security:
-    secure-cookies: ${WORKBRIDGE_SECURE_COOKIES:false}
-
 
   jwt:
     secret: ${WORKBRIDGE_JWT_SECRET}
     issuer: ${WORKBRIDGE_JWT_ISSUER:workbridge}
     access-token-minutes: ${WORKBRIDGE_JWT_ACCESS_TOKEN_MINUTES:15}
     refresh-token-days: ${WORKBRIDGE_JWT_REFRESH_TOKEN_DAYS:7}
-
-
-  razorpay:
-    key-id: ${RAZORPAY_KEY_ID:}
-    key-secret: ${RAZORPAY_KEY_SECRET:}
-    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
-    currency: ${RAZORPAY_CURRENCY:INR}
 
 
   sms:
